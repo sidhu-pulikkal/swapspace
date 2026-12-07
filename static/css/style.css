@@ -273,14 +273,17 @@ a:hover {
 
 .nav-list {
   list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
 
 .nav-link {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  width: 100%;
   min-height: var(--control-height);
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
@@ -301,6 +304,29 @@ a:hover {
   background-color: var(--status-info-bg);
 }
 
+.nav-user {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.nav-logout-form {
+  display: flex;
+  margin: 0;
+}
+
+.nav-link--button {
+  width: 100%;
+  justify-content: flex-start;
+  background-color: transparent;
+  border: 0;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
 @media (min-width: 768px) {
   .nav-toggle {
     display: none;
@@ -319,6 +345,21 @@ a:hover {
     flex-direction: row;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  .nav-link {
+    display: inline-flex;
+    width: auto;
+  }
+
+  .nav-item-user {
+    border-left: 1px solid var(--color-border);
+    padding-left: var(--space-2);
+  }
+
+  .nav-link--button {
+    width: auto;
+    justify-content: center;
   }
 }
 
@@ -630,6 +671,52 @@ a:hover {
   font-size: var(--text-small);
   font-weight: var(--weight-semibold);
   color: var(--status-danger-text);
+}
+
+.form-actions {
+  margin-top: var(--space-5);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* Auth pages (register / login) */
+.auth-section {
+  padding-top: var(--space-2);
+}
+
+.auth-panel {
+  max-width: 440px;
+  margin: 0 auto;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-5);
+}
+
+@media (min-width: 768px) {
+  .auth-panel {
+    padding: var(--space-6);
+  }
+}
+
+.auth-panel__title {
+  margin-bottom: var(--space-2);
+}
+
+.auth-panel__subtitle {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  margin-bottom: var(--space-5);
+}
+
+.auth-panel__footer {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
 }
 
 /* Item tile macro (ready for Milestone 5) */

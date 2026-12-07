@@ -15,13 +15,28 @@ db = SQLAlchemy()
 # Protects every POST form against Cross-Site Request Forgery (CSRF) attacks.
 csrf = CSRFProtect()
 
-# Manages user login sessions (user loading added in Milestone 2).
+# Manages user login sessions.
 login_manager = LoginManager()
 login_manager.session_protection = "strong"
+login_manager.login_view = "auth.login"
+login_manager.login_message = "Please log in to continue."
 login_manager.login_message_category = "info"
 
 
 @login_manager.user_loader
-def load_user(_user_id):
-    """Temporary user loader for Milestone 0 before User model exists in Milestone 2."""
-    return None
+def load_user(user_id):
+    """
+    Reload the logged-in user from the session cookie on each request.
+    Returns None if the user no longer exists or has been suspended.
+    """
+    from models import User
+
+    try:
+        parsed_id = int(user_id)
+    except (TypeError, ValueError):
+        return None
+
+    user = db.session.get(User, parsed_id)
+    if user is None or user.is_suspended:
+        return None
+    return user

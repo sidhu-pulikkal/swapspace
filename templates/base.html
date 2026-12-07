@@ -47,6 +47,32 @@
           <li>
             <a class="nav-link" href="{{ url_for('main.home') }}#how-it-works">How it works</a>
           </li>
+          {% if current_user.is_authenticated %}
+            <li class="nav-item-user">
+              <span class="nav-user">Signed in as {{ current_user.name }}</span>
+            </li>
+            <li>
+              <form method="post" action="{{ url_for('auth.logout') }}" class="nav-logout-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="nav-link nav-link--button">Log out</button>
+              </form>
+            </li>
+          {% else %}
+            <li>
+              <a
+                class="nav-link{% if request.endpoint == 'auth.login' %} nav-link--active{% endif %}"
+                href="{{ url_for('auth.login') }}"
+                {% if request.endpoint == 'auth.login' %}aria-current="page"{% endif %}
+              >Log in</a>
+            </li>
+            <li>
+              <a
+                class="nav-link{% if request.endpoint == 'auth.register' %} nav-link--active{% endif %}"
+                href="{{ url_for('auth.register') }}"
+                {% if request.endpoint == 'auth.register' %}aria-current="page"{% endif %}
+              >Register</a>
+            </li>
+          {% endif %}
         </ul>
       </nav>
     </div>

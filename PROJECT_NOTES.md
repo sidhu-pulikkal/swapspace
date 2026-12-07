@@ -18,13 +18,17 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 - **Unique constraint**: A database rule ensuring two rows cannot share the same value (for example, duplicate `users.email` or duplicate reviews by the same user on one request).
 - **Database index**: A quick-lookup structure on a column (such as `items.status`) so searches stay fast without scanning every row.
 - **Database schema**: The blueprint of all tables, columns, relationships, constraints, and indexes in your database.
+- **Password hashing**: Turning a plain-text password into an irreversible scrambled code (`generate_password_hash`) before saving it, so nobody can read real passwords from the database.
+- **User session**: A temporary signed cookie that remembers which user is logged in across page visits until they log out or their account is suspended.
+- **Open redirect**: A security flaw where a tampered `?next=` query parameter sends a user off-site after login; we block external URLs so redirects only stay on SWAPSPACE.
+- **Server-side validation**: Checking every form field in Python (`WTForms`) on the server before saving, rather than trusting browser checks alone.
 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 1 — Database
-- **Completed:** Milestone 0 (Skeleton & design system) and Milestone 1 (Models, `init_db.py`, and MySQL Workbench SQL; verified in SQLite test DB and MySQL 8 DDL compiler)
-- **Next milestone:** Milestone 2 — Accounts (`routes/auth.py`, register, login, logout, and suspension check)
+- **Current milestone:** Milestone 2 — Accounts
+- **Completed:** Milestone 0, Milestone 1 (verified in SQLite test DB + MySQL 8 DDL), and Milestone 2 (register, login, logout, suspension check; verified via automated tests and browser inspection in SQLite test DB)
+- **Next milestone:** Milestone 3 — Profiles (`routes/profile.py`, edit profile, Leaflet map picker, public profile without email or phone)
 
 ---
 
@@ -97,3 +101,34 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 2: Accounts (register, login, logout, suspension check using `_macros.html` and inline validation errors).
+
+---
+
+## Milestone 2: Accounts
+
+### Technical Decisions
+- **User Session Loader (`extensions.py`):** Configured `login_manager.login_view = "auth.login"` and implemented `load_user(user_id)` using `db.session.get(User, parsed_id)`. Returns `None` if the user is missing or `is_suspended` is `True`, dropping suspended sessions automatically.
+- **Auth Blueprint (`routes/auth.py`):** Added `/auth/register`, `/auth/login`, and POST-only `/auth/logout`. Emails are trimmed before validation, normalized to lowercase on lookup/storage, and passwords are hashed with Werkzeug (`generate_password_hash` / `check_password_hash`, minimum 8 characters).
+- **Suspension & Redirect Safety:** Suspended accounts receive HTTP `403` and an alert refusing login without creating a session. Post-login `next` URLs are validated with `_is_safe_next_url()` to prevent open redirects.
+- **Form Macros & Navigation:** Built `templates/auth/register.html` and `templates/auth/login.html` using `form_field` from `_macros.html` (preserving entered name/email and showing inline errors) and updated `templates/base.html` to show `Log in` / `Register` when signed out or the escaped user name plus CSRF-protected POST `Log out` when signed in.
+
+### Files Created or Changed
+- `extensions.py`: Implemented `load_user` with suspension check and `login_view`.
+- `routes/auth.py`: Created `auth_bp`, `RegisterForm`, `LoginForm`, and auth routes.
+- `app.py`: Registered `auth_bp`.
+- `templates/auth/register.html`: Registration form page.
+- `templates/auth/login.html`: Login form page.
+- `templates/base.html`: Updated navbar for signed-out vs. signed-in states.
+- `static/css/style.css`: Added auth panel, full-width button, signed-in nav styles, and fixed mobile `.nav-list` padding so drawer links align cleanly at the `16px` gutter.
+- `PROJECT_NOTES.md`: Updated glossary, build status, and Milestone 2 summary.
+
+### Database Tables Added
+- None (uses `users` table from Milestone 1).
+
+### Verification & Notes
+- `test_m0.py`, `test_m1.py`, and `test_m2.py` passed (`Register`, `Login`, `Logout` POST+CSRF, lowercase duplicate email check, inline validation + preserved inputs, XSS escaping, open-redirect blocking, HTTP `403` suspension check, and active-session drop on suspension) using an isolated in-memory SQLite test database.
+- Browser inspection across `360px`, `768px`, and `1280px` confirmed clean alignment, `44px` input/button heights, uniform thin alert borders without coloured left borders, fixed mobile drawer gutter alignment, and zero horizontal overflow against a temporary SQLite test server.
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306` in this environment.
+
+### Next Step
+- Milestone 3: Profiles (edit profile, map picker for approximate coordinates rounded to 2 decimals, public profile without email or phone).

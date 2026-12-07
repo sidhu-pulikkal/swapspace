@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import form_field %}
+
+{% block title %}Register — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="auth-section" aria-labelledby="register-heading">
+  <div class="auth-panel">
+    <h1 class="auth-panel__title" id="register-heading">Create your account</h1>
+    <p class="auth-panel__subtitle">
+      Join SWAPSPACE to borrow and lend everyday items nearby in Mangaluru.
+    </p>
+
+    <form method="post" action="{{ url_for('auth.register') }}" novalidate>
+      {{ form.hidden_tag() }}
+
+      {{ form_field(form.name, required=True, placeholder="For example, Ananya Rao") }}
+      {{ form_field(
+        form.email,
+        hint="Your email stays private and is never shown on your public profile.",
+        required=True,
+        placeholder="you@example.com"
+      ) }}
+      {{ form_field(
+        form.password,
+        hint="Use at least 8 characters.",
+        required=True
+      ) }}
+      {{ form_field(form.confirm_password, required=True) }}
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary btn-block">Create account</button>
+      </div>
+    </form>
+
+    <p class="auth-panel__footer">
+      Already have an account?
+      <a href="{{ url_for('auth.login') }}">Log in</a>
+    </p>
+  </div>
+</section>
+{% endblock %}

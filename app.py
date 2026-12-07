@@ -7,6 +7,7 @@ from flask import Flask
 
 from config import Config
 from extensions import csrf, db, login_manager
+from routes.auth import auth_bp
 from routes.main import main_bp
 from utils import format_date_ist, format_datetime_ist, format_distance_km, format_inr
 
@@ -46,6 +47,7 @@ def create_app(config_class=Config):
 
     # Register route blueprints.
     app.register_blueprint(main_bp)
+    app.register_blueprint(auth_bp)
 
     return app
 

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import form_field %}
+
+{% block title %}Log in — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="auth-section" aria-labelledby="login-heading">
+  <div class="auth-panel">
+    <h1 class="auth-panel__title" id="login-heading">Log in</h1>
+    <p class="auth-panel__subtitle">
+      Enter your email address and password to continue.
+    </p>
+
+    <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+      {{ form.hidden_tag() }}
+      {% if next_url %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+      {% endif %}
+
+      {{ form_field(form.email, required=True, placeholder="you@example.com") }}
+      {{ form_field(form.password, required=True) }}
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary btn-block">Log in</button>
+      </div>
+    </form>
+
+    <p class="auth-panel__footer">
+      New to SWAPSPACE?
+      <a href="{{ url_for('auth.register') }}">Register</a>
+    </p>
+  </div>
+</section>
+{% endblock %}
