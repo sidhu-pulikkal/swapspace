@@ -30,6 +30,10 @@ def create_app(config_class=Config):
     csrf.init_app(app)
     login_manager.init_app(app)
 
+    # Register SQLAlchemy models with metadata without connecting until queried.
+    with app.app_context():
+        import models  # noqa: F401
+
     # Register Jinja2 template filters for Indian currency, IST dates, and distances.
     app.jinja_env.filters["inr"] = format_inr
     app.jinja_env.filters["date_ist"] = format_date_ist

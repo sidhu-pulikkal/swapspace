@@ -13,13 +13,18 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 - **CSS custom property**: A reusable named variable in CSS (such as `--color-primary`) so colours and spacing stay consistent across every page.
 - **Responsive layout**: Page styling that automatically adjusts cleanly from narrow phone screens (`360px`) to wide desktop monitors (`1280px`) without sideways scrolling.
 - **HTTP-only cookie**: A browser session cookie that JavaScript cannot read, protecting login sessions from script-based theft.
+- **ORM (Object-Relational Mapper)**: A Python layer (`Flask-SQLAlchemy`) that represents database tables as Python classes so queries stay safe from SQL injection.
+- **Foreign key**: A column in one table (such as `items.owner_id`) that points to the primary key `id` of a row in another table (`users.id`).
+- **Unique constraint**: A database rule ensuring two rows cannot share the same value (for example, duplicate `users.email` or duplicate reviews by the same user on one request).
+- **Database index**: A quick-lookup structure on a column (such as `items.status`) so searches stay fast without scanning every row.
+- **Database schema**: The blueprint of all tables, columns, relationships, constraints, and indexes in your database.
 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 0 — Skeleton and design system
-- **Completed:** Milestone 0 files created and verified locally
-- **Next milestone:** Milestone 1 — Database (`models.py`, `init_db.py`, and MySQL Workbench SQL setup)
+- **Current milestone:** Milestone 1 — Database
+- **Completed:** Milestone 0 (Skeleton & design system) and Milestone 1 (Models, `init_db.py`, and MySQL Workbench SQL; verified in SQLite test DB and MySQL 8 DDL compiler)
+- **Next milestone:** Milestone 2 — Accounts (`routes/auth.py`, register, login, logout, and suspension check)
 
 ---
 
@@ -47,3 +52,48 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 - `Browse` and `List an item` navigation links and hero buttons are intentionally hidden until Milestones 4 and 5 so there are no dead or greyed-out controls.
 - Verified Milestone 0 checks (`config.py` secret/DB validation, `utils.py` Indian rupee/IST/distance formatting, and HTTP 200 responses for `/`, `style.css`, and `main.js`).
 - Visually inspected rendered home page at `360px` and `1280px` (and checked layout measurements at `768px`) with zero console errors and zero horizontal overflow. Note: an unrelated existing `python app.py` process (`PID 2808`) was detected already listening on `127.0.0.1:5000`, so stop it before running `python app.py` on port `5000`.
+
+---
+
+## Milestone 1: Database
+
+### Technical Decisions
+- **All 8 ORM Models (`models.py`):** Defined `User`, `Item`, `ItemImage`, `BorrowRequest`, `Review`, `Report`, `AdminAction`, and `Notification` using Flask-SQLAlchemy without adding extra columns for design purposes.
+- **Constraints & Indexes:** Added unique constraint on `users.email`, unique constraint `uq_reviews_request_reviewer` (`request_id`, `reviewer_id`), check constraint `ck_reviews_rating_range` (`1` to `5`), and indexes on `items.status`, `borrow_requests.item_id`, and `borrow_requests.status`.
+- **Suspension & Privacy Safety:** Overrode `User.is_active` to return `not self.is_suspended` for Flask-Login integration, and ensured `__repr__()` never outputs email, phone, or password hashes.
+- **Coordinate Precision:** Stored approximate latitude (`Numeric(5, 2)`) and longitude (`Numeric(6, 2)`) rounded to 2 decimals.
+- **Initialisation Script (`init_db.py`):** Calls `db.create_all()` safely inside `app.app_context()` and catches connection errors without printing `DATABASE_URL` or passwords.
+
+### MySQL Workbench SQL (Run Once)
+```sql
+CREATE DATABASE IF NOT EXISTS swapspace_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+CREATE USER IF NOT EXISTS 'swapspace_user'@'127.0.0.1'
+  IDENTIFIED BY 'choose_a_strong_password_here';
+
+GRANT ALL PRIVILEGES ON swapspace_db.* TO 'swapspace_user'@'127.0.0.1';
+
+CREATE USER IF NOT EXISTS 'swapspace_user'@'localhost'
+  IDENTIFIED BY 'choose_a_strong_password_here';
+
+GRANT ALL PRIVILEGES ON swapspace_db.* TO 'swapspace_user'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+### Files Created or Changed
+- `models.py`: Defined all 8 database tables, foreign keys, constraints, and indexes.
+- `init_db.py`: Standalone database table creation script.
+- `app.py`: Registered `models` inside `create_app()` so metadata is loaded consistently.
+- `PROJECT_NOTES.md`: Documented Milestone 1 decisions, Workbench SQL, and test results.
+
+### Database Tables Added
+- `users`, `items`, `item_images`, `borrow_requests`, `reviews`, `reports`, `admin_actions`, `notifications`
+
+### Verification & Notes
+- `test_m1.py` passed against an isolated SQLite `:memory:` test database and compiled MySQL 8 `CREATE TABLE` / `CREATE INDEX` DDL for all 8 tables (`200 OK` also confirmed on `/`).
+- **Live MySQL `python init_db.py`: NOT RUN against MySQL 8** because MySQL 8 Server is not currently installed/running on `127.0.0.1:3306` in this environment. Running `python init_db.py` while MySQL is down cleanly exited with an error guide without leaking `DATABASE_URL` or passwords.
+
+### Next Step
+- Milestone 2: Accounts (register, login, logout, suspension check using `_macros.html` and inline validation errors).
