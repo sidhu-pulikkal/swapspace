@@ -1,0 +1,162 @@
+{% from "_icons.html" import icon %}
+
+{# Status badge: always includes descriptive text, never relies on colour alone. #}
+{% macro status_badge(label, tone="neutral") -%}
+  <span class="badge badge--{{ tone }}">{{ label }}</span>
+{%- endmacro %}
+
+
+{# Form field with label above input, optional hint, and inline validation errors. #}
+{% macro form_field(field, hint="", required=False, placeholder="", rows=4) -%}
+  {%- set has_errors = field.errors|length > 0 -%}
+  {%- set described_by = [] -%}
+  {%- if hint -%}{%- set _ = described_by.append(field.id ~ "-hint") -%}{%- endif -%}
+  {%- if has_errors -%}{%- set _ = described_by.append(field.id ~ "-errors") -%}{%- endif -%}
+  <div class="form-field{% if has_errors %} form-field--error{% endif %}">
+    <label class="form-label" for="{{ field.id }}">
+      {{ field.label.text }}
+      {% if required %}<span class="form-required" aria-hidden="true">*</span>{% endif %}
+    </label>
+
+    {%- set extra_attrs = {"class": "form-control", "aria-invalid": "true" if has_errors else "false"} -%}
+    {%- if described_by -%}
+      {%- set _ = extra_attrs.update({"aria-describedby": described_by|join(" ")}) -%}
+    {%- endif -%}
+    {%- if placeholder -%}
+      {%- set _ = extra_attrs.update({"placeholder": placeholder}) -%}
+    {%- endif -%}
+    {%- if field.type == "TextAreaField" -%}
+      {%- set _ = extra_attrs.update({"class": "form-control form-textarea", "rows": rows}) -%}
+    {%- elif field.type == "SelectField" -%}
+      {%- set _ = extra_attrs.update({"class": "form-control form-select"}) -%}
+    {%- endif -%}
+
+    {{ field(**extra_attrs) }}
+
+    {% if hint %}
+      <p class="form-hint" id="{{ field.id }}-hint">{{ hint }}</p>
+    {% endif %}
+
+    {% if has_errors %}
+      <ul class="form-errors" id="{{ field.id }}-errors" role="alert">
+        {% for error in field.errors %}
+          <li>{{ error }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+{%- endmacro %}
+
+
+{# Flash messages rendered without coloured left borders. #}
+{% macro flash_messages() -%}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-stack" aria-live="polite">
+        {% for category, message in messages %}
+          {%- set tone = "info" -%}
+          {%- set icon_name = "info" -%}
+          {%- set role_attr = "status" -%}
+          {%- if category == "success" -%}
+            {%- set tone = "success" -%}
+            {%- set icon_name = "circle-check" -%}
+          {%- elif category == "warning" -%}
+            {%- set tone = "warning" -%}
+            {%- set icon_name = "alert-triangle" -%}
+            {%- set role_attr = "alert" -%}
+          {%- elif category in ["danger", "error"] -%}
+            {%- set tone = "danger" -%}
+            {%- set icon_name = "alert-circle" -%}
+            {%- set role_attr = "alert" -%}
+          {%- endif -%}
+          <div class="flash flash--{{ tone }}" role="{{ role_attr }}">
+            <span class="flash__icon">{{ icon(icon_name) }}</span>
+            <p class="flash__text">{{ message }}</p>
+            <button type="button" class="flash__close" data-dismiss-flash aria-label="Dismiss message">
+              {{ icon("x") }}
+            </button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+{%- endmacro %}
+
+
+{# Reusable item tile for Browse (Milestone 5) and Home recently listed. #}
+{% macro item_tile(item, distance_km=None) -%}
+  <article class="item-tile">
+    <a class="item-tile__link" href="{{ url_for('items.detail', item_id=item.id) if 'items.detail' in current_app.view_functions else '#' }}">
+      <div class="item-tile__media">
+        {% if item.primary_image_url %}
+          <img class="item-tile__img" src="{{ item.primary_image_url }}" alt="{{ item.title }}" loading="lazy">
+        {% else %}
+          <div class="item-tile__placeholder">No photo</div>
+        {% endif %}
+      </div>
+      <div class="item-tile__body">
+        <div class="item-tile__top">
+          <h3 class="item-tile__title">{{ item.title }}</h3>
+          {% if item.mode == "free" %}
+            {{ status_badge("Free", "success") }}
+          {% else %}
+            {{ status_badge(item.price_per_day|inr ~ " / day", "info") }}
+          {% endif %}
+        </div>
+        <p class="item-tile__meta">
+          {{ item.category }} · {{ item.condition|replace("_", " ")|capitalize }}
+        </p>
+        <p class="item-tile__location tabular">
+          {% if distance_km is not none %}
+            {{ distance_km|distance_km }} ·
+          {% endif %}
+          {{ item.area_label }}
+        </p>
+      </div>
+    </a>
+  </article>
+{%- endmacro %}
+
+
+{# Pagination bar for Browse and Admin tables. #}
+{% macro pagination(pagination_obj, endpoint, extra_args=None) -%}
+  {% if pagination_obj and pagination_obj.pages > 1 %}
+    {%- set args = extra_args if extra_args else {} -%}
+    <nav class="pagination" aria-label="Pagination">
+      {% if pagination_obj.has_prev %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for(endpoint, page=pagination_obj.prev_num, **args) }}">Previous</a>
+      {% else %}
+        <span class="pagination__disabled">Previous</span>
+      {% endif %}
+
+      <span class="pagination__info tabular">
+        Page {{ pagination_obj.page }} of {{ pagination_obj.pages }}
+      </span>
+
+      {% if pagination_obj.has_next %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for(endpoint, page=pagination_obj.next_num, **args) }}">Next</a>
+      {% else %}
+        <span class="pagination__disabled">Next</span>
+      {% endif %}
+    </nav>
+  {% endif %}
+{%- endmacro %}
+
+
+{# Empty state explaining clearly what the user can do next. #}
+{% macro empty_state(title, body, action_label="", action_url="", secondary_label="", secondary_url="") -%}
+  <div class="empty-state">
+    <h2 class="empty-state__title">{{ title }}</h2>
+    <p class="empty-state__body">{{ body }}</p>
+    {% if action_label or secondary_label %}
+      <div class="empty-state__actions">
+        {% if action_label and action_url %}
+          <a class="btn btn-primary" href="{{ action_url }}">{{ action_label }}</a>
+        {% endif %}
+        {% if secondary_label and secondary_url %}
+          <a class="btn btn-secondary" href="{{ secondary_url }}">{{ secondary_label }}</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{%- endmacro %}

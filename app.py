@@ -1,0 +1,52 @@
+"""
+Main Flask application factory and local entry point for SWAPSPACE.
+"""
+
+import os
+from flask import Flask
+
+from config import Config
+from extensions import csrf, db, login_manager
+from routes.main import main_bp
+from utils import format_date_ist, format_datetime_ist, format_distance_km, format_inr
+
+
+def create_app(config_class=Config):
+    """
+    Build and configure the Flask application instance.
+    Using a factory function makes configuration checks and testing clean.
+    """
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+
+    # Stop immediately with a helpful message if required .env settings are missing.
+    config_class.validate(app.config)
+
+    # Ensure the upload directory exists for later milestones.
+    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+
+    # Attach shared extensions to this Flask app.
+    db.init_app(app)
+    csrf.init_app(app)
+    login_manager.init_app(app)
+
+    # Register Jinja2 template filters for Indian currency, IST dates, and distances.
+    app.jinja_env.filters["inr"] = format_inr
+    app.jinja_env.filters["date_ist"] = format_date_ist
+    app.jinja_env.filters["datetime_ist"] = format_datetime_ist
+    app.jinja_env.filters["distance_km"] = format_distance_km
+
+    # Register route blueprints.
+    app.register_blueprint(main_bp)
+
+    return app
+
+
+if __name__ == "__main__":
+    application = create_app()
+    # Listen on 127.0.0.1 only because SWAPSPACE is a local student testing MVP.
+    application.run(
+        host="127.0.0.1",
+        port=5000,
+        debug=application.config["DEBUG"],
+    )

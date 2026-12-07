@@ -1,0 +1,25 @@
+# Local environment secrets
+.env
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python bytecode and test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Flask instance folder
+instance/
+
+# User-uploaded photos (keep README.txt tracked)
+static/uploads/*
+!static/uploads/README.txt
+
+# OS and editor clutter
+.DS_Store
+Thumbs.db
+.vscode/

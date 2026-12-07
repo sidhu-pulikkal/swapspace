@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}SWAPSPACE — Borrow nearby in Mangaluru{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1 class="hero__title">Why buy when you can borrow?</h1>
+  <p class="hero__lead">
+    Borrow everyday tools, books, electronics and sports gear from students and neighbours across Mangaluru.
+  </p>
+  <div class="hero__actions">
+    <a class="btn btn-primary" href="#how-it-works">See how it works</a>
+  </div>
+  <p class="hero__note">
+    Item browsing and listing pages are scheduled for upcoming milestones.
+  </p>
+</section>
+
+<section class="section" id="how-it-works" aria-labelledby="how-it-works-heading">
+  <h2 class="section__title" id="how-it-works-heading">How it works</h2>
+  <ol class="steps-list">
+    <li class="steps-list__item">
+      <span class="steps-list__num tabular" aria-hidden="true">1</span>
+      <div class="steps-list__content">
+        <h3 class="steps-list__title">Find an item nearby</h3>
+        <p class="steps-list__desc">
+          Filter active listings by category, free or paid daily rate, and approximate distance in kilometres from your area.
+        </p>
+      </div>
+    </li>
+    <li class="steps-list__item">
+      <span class="steps-list__num tabular" aria-hidden="true">2</span>
+      <div class="steps-list__content">
+        <h3 class="steps-list__title">Send a borrow request</h3>
+        <p class="steps-list__desc">
+          Choose start and end dates (up to 7 days) and write a short note to the owner. Phone numbers stay private unless the owner approves.
+        </p>
+      </div>
+    </li>
+    <li class="steps-list__item">
+      <span class="steps-list__num tabular" aria-hidden="true">3</span>
+      <div class="steps-list__content">
+        <h3 class="steps-list__title">Hand over, return and review</h3>
+        <p class="steps-list__desc">
+          Meet locally to hand over the item, mark it returned on time, and leave a rating so neighbours build a reliable track record.
+        </p>
+      </div>
+    </li>
+  </ol>
+</section>
+{% endblock %}
