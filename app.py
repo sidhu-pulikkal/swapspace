@@ -22,8 +22,12 @@ def create_app(config_class=Config):
     # Stop immediately with a helpful message if required .env settings are missing.
     config_class.validate(app.config)
 
-    # Ensure the upload directory exists for later milestones.
-    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+    # Ensure the upload directory exists when running on a writable filesystem.
+    if not os.path.isdir(app.config["UPLOAD_FOLDER"]):
+        try:
+            os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+        except OSError:
+            pass
 
     # Attach shared extensions to this Flask app.
     db.init_app(app)
@@ -46,11 +50,14 @@ def create_app(config_class=Config):
     return app
 
 
+# Top-level Flask instance so WSGI runners (and Vercel) can import app directly.
+app = create_app()
+
+
 if __name__ == "__main__":
-    application = create_app()
     # Listen on 127.0.0.1 only because SWAPSPACE is a local student testing MVP.
-    application.run(
+    app.run(
         host="127.0.0.1",
         port=5000,
-        debug=application.config["DEBUG"],
+        debug=app.config["DEBUG"],
     )

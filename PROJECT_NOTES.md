@@ -85,7 +85,7 @@ FLUSH PRIVILEGES;
 ### Files Created or Changed
 - `models.py`: Defined all 8 database tables, foreign keys, constraints, and indexes.
 - `init_db.py`: Standalone database table creation script.
-- `app.py`: Registered `models` inside `create_app()` so metadata is loaded consistently.
+- `app.py`: Registered `models` inside `create_app()`, guarded upload folder creation on read-only filesystems, and defined top-level `app = create_app()` as the WSGI entrypoint.
 - `PROJECT_NOTES.md`: Documented Milestone 1 decisions, Workbench SQL, and test results.
 
 ### Database Tables Added
