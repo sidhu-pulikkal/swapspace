@@ -1628,6 +1628,62 @@ a:hover {
   margin-top: var(--space-5);
 }
 
+/* Admin dashboard stats, filters, and inline forms */
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.stat-box {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.stat-box__label {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.stat-box__value {
+  font-size: var(--text-h1);
+  line-height: 1.2;
+}
+
+.admin-filter-bar {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+  margin-bottom: var(--space-5);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@media (min-width: 768px) {
+  .admin-filter-bar {
+    grid-template-columns: 1.5fr 1fr auto;
+    align-items: end;
+  }
+}
+
+.inline-admin-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.form-control--inline {
+  width: 170px;
+}
+
 /* Item tile macro (ready for Milestone 5) */
 .item-tile {
   background-color: var(--color-surface);

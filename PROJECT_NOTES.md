@@ -37,9 +37,9 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 10 — Reviews and Trust Score
-- **Completed:** Milestones 0–10 (Skeleton, DB, Accounts, Profiles, Items & uploads, Browse, Item detail/report/errors, Borrow requests & notifications, Owner decisions, Handover/return/overdue, Reviews & Trust Score; verified in SQLite test DB)
-- **Next milestone:** Milestone 11 — Admin, `make_admin.py`, temporary `seed_demo.py`, and `README.md`
+- **Current milestone:** Milestone 11 — Admin, helper scripts, and README
+- **Completed:** Milestones 0–11 (Full feature set: Skeleton, DB, Accounts, Profiles, Items & uploads, Browse, Detail/report/errors, Borrow requests/alerts, Owner decisions, Handover/return/overdue, Reviews/Trust Score, Admin moderation/scripts/README; verified in SQLite test DB)
+- **Next milestone:** Milestone 12 — Design QA pass across `360px`, `768px`, and `1280px` widths
 
 ---
 
@@ -341,3 +341,27 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 11: Admin dashboard, user suspend/unsuspend, item remove/restore, report queue, audit log, `make_admin.py`, temporary `seed_demo.py`, and `README.md`.
+
+---
+
+## Milestone 11: Admin, Helper Scripts, and README
+
+### Technical Decisions
+- **Admin Blueprint (`routes/admin.py`):** Protected every admin route with `@admin_required` (`HTTP 403` for non-admins; redirects guests to login). Added `/admin/` dashboard (simple real counts in one row + recent actions), `/admin/users` (search/filter + suspend/unsuspend preventing self-suspension), `/admin/items` (search/filter + remove/restore), `/admin/reports` (resolve/dismiss with note), and `/admin/audit-log`. Every moderation action records an `AdminAction` audit row.
+- **Hidden Non-Admin Link (`templates/base.html`):** The `Admin` navbar link appears exclusively when `current_user.role == 'admin'`.
+- **CLI & Seed Scripts (`make_admin.py`, `seed_demo.py`, `README.md`):** Added `make_admin.py` to promote a registered email without exposing secrets, and temporary `seed_demo.py` (refuses to run unless `APP_ENV == 'development'`, uses `@example.com` emails and documented local-only test password `SwapTest123!`, seeds realistic Mangaluru items across Kottara Chowki, Kavoor, Kadri, Bejai, Lalbagh, and Surathkal). Updated `README.md` with complete Windows Command Prompt & MySQL Workbench setup instructions.
+
+### Files Created or Changed
+- `routes/admin.py`, `templates/admin/dashboard.html`, `users.html`, `items.html`, `reports.html`, `audit_log.html`: Created admin moderation interface and audit log.
+- `make_admin.py`, `seed_demo.py`, `README.md`: Created admin promotion script, temporary Mangaluru demo seeder, and final local run instructions.
+- `app.py`, `templates/base.html`, `static/css/style.css`, `PROJECT_NOTES.md`: Registered `admin_bp`, conditionally added `Admin` nav link, styled admin stats/filters, and updated Milestone 11 notes.
+
+### Database Tables Added
+- None (uses `users`, `items`, `borrow_requests`, `reports`, `admin_actions`, and `notifications` from Milestone 1).
+
+### Verification & Notes
+- `test_m0.py` through `test_m11.py` passed against an isolated SQLite test database (non-admin `403` and hidden nav link, `seed_demo.py` production-mode refusal and idempotency, user suspend/unsuspend, item remove/restore, report resolve deducting 10 Trust Score points, and 5 `AdminAction` audit rows).
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306`.
+
+### Next Step
+- Milestone 12: Full Design QA pass (no new features; inspect every page at `360px`, `768px`, and `1280px` widths against `DESIGN.md`, fix any visual issues, and re-verify).

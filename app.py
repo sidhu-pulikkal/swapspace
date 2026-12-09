@@ -8,6 +8,7 @@ from flask_login import current_user
 
 from config import Config
 from extensions import csrf, db, login_manager
+from routes.admin import admin_bp
 from routes.auth import auth_bp
 from routes.borrow import borrow_bp
 from routes.items import items_bp
@@ -57,6 +58,7 @@ def create_app(config_class=Config):
     app.register_blueprint(items_bp)
     app.register_blueprint(borrow_bp)
     app.register_blueprint(reviews_bp)
+    app.register_blueprint(admin_bp)
 
     @app.context_processor
     def inject_unread_notifications():

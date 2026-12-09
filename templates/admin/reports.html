@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state, status_badge with context %}
+
+{% block title %}Admin reports — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="admin-reports-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="admin-reports-heading">Report queue</h1>
+      <p class="page-subtitle">Resolve upheld reports or dismiss invalid ones with a note.</p>
+    </div>
+    <div class="sub-tabs" role="navigation" aria-label="Admin sections">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.dashboard') }}">Overview</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.users') }}">Users</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.items') }}">Items</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.reports') }}" aria-current="page">Reports</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.audit_log') }}">Audit log</a>
+    </div>
+  </div>
+
+  <form class="admin-filter-bar" method="get" action="{{ url_for('admin.reports') }}">
+    <div class="filter-bar__field">
+      <label class="form-label" for="admin-report-status">Status</label>
+      <select id="admin-report-status" name="status" class="form-control">
+        <option value="open" {% if status_filter == 'open' %}selected{% endif %}>Open</option>
+        <option value="resolved" {% if status_filter == 'resolved' %}selected{% endif %}>Resolved (upheld)</option>
+        <option value="dismissed" {% if status_filter == 'dismissed' %}selected{% endif %}>Dismissed</option>
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All</option>
+      </select>
+    </div>
+    <div class="filter-bar__actions">
+      <button type="submit" class="btn btn-primary">Filter</button>
+    </div>
+  </form>
+
+  {% if reports_list %}
+    <div class="stack-list">
+      {% for rep in reports_list %}
+        <article class="panel">
+          <div class="page-header page-header--split">
+            <div>
+              <h2 class="section-subheading section-title--flush">
+                Report #{{ rep.id }} — {{ rep.reason }}
+              </h2>
+              <p class="muted-text tabular">
+                Filed {{ rep.created_at|datetime_ist }} by {{ rep.reporter.name }}
+                {% if rep.item %}
+                  against <a href="{{ url_for('items.detail', item_id=rep.item.id) }}">{{ rep.item.title }}</a>
+                {% endif %}
+                {% if rep.reported_user %}
+                  (Owner: <a href="{{ url_for('profile.public_profile', user_id=rep.reported_user.id) }}">{{ rep.reported_user.name }}</a>)
+                {% endif %}
+              </p>
+            </div>
+            <div>
+              {% if rep.status == "open" %}
+                {{ status_badge("Open", "warning") }}
+              {% elif rep.status == "resolved" %}
+                {{ status_badge("Resolved (upheld)", "danger") }}
+              {% else %}
+                {{ status_badge("Dismissed", "neutral") }}
+              {% endif %}
+            </div>
+          </div>
+
+          {% if rep.details %}
+            <p class="section-gap-sm">{{ rep.details }}</p>
+          {% endif %}
+
+          {% if rep.status == "open" %}
+            <div class="decision-forms">
+              <form method="post" action="{{ url_for('admin.resolve_report', report_id=rep.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-field">
+                  <label class="form-label" for="res-note-{{ rep.id }}">Resolution note (upheld)</label>
+                  <input
+                    id="res-note-{{ rep.id }}"
+                    name="resolution_note"
+                    type="text"
+                    maxlength="300"
+                    class="form-control"
+                    placeholder="Reason upheld (deducts 10 trust points)"
+                  >
+                </div>
+                <button type="submit" class="btn btn-danger btn-sm">Resolve (uphold)</button>
+              </form>
+
+              <form method="post" action="{{ url_for('admin.dismiss_report', report_id=rep.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-field">
+                  <label class="form-label" for="dis-note-{{ rep.id }}">Dismissal note</label>
+                  <input
+                    id="dis-note-{{ rep.id }}"
+                    name="resolution_note"
+                    type="text"
+                    maxlength="300"
+                    class="form-control"
+                    placeholder="Reason dismissed (no trust penalty)"
+                  >
+                </div>
+                <button type="submit" class="btn btn-secondary btn-sm">Dismiss</button>
+              </form>
+            </div>
+          {% elif rep.resolution_note %}
+            <p class="muted-text">
+              Handled by {{ rep.resolved_by.name if rep.resolved_by else "Admin" }}: {{ rep.resolution_note }}
+            </p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    {{ empty_state("No reports in this view", "When users report a listing, it will appear here for moderation.") }}
+  {% endif %}
+</section>
+{% endblock %}

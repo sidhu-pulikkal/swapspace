@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state, status_badge with context %}
+
+{% block title %}Admin items — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="admin-items-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="admin-items-heading">Items</h1>
+      <p class="page-subtitle">Moderate item listings and remove or restore items.</p>
+    </div>
+    <div class="sub-tabs" role="navigation" aria-label="Admin sections">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.dashboard') }}">Overview</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.users') }}">Users</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.items') }}" aria-current="page">Items</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.reports') }}">Reports</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.audit_log') }}">Audit log</a>
+    </div>
+  </div>
+
+  <form class="admin-filter-bar" method="get" action="{{ url_for('admin.items') }}">
+    <div class="filter-bar__field">
+      <label class="form-label" for="admin-item-q">Title or area</label>
+      <input id="admin-item-q" name="q" type="search" class="form-control" value="{{ q }}">
+    </div>
+    <div class="filter-bar__field">
+      <label class="form-label" for="admin-item-status">Status</label>
+      <select id="admin-item-status" name="status" class="form-control">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All</option>
+        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+        <option value="paused" {% if status_filter == 'paused' %}selected{% endif %}>Paused</option>
+        <option value="removed" {% if status_filter == 'removed' %}selected{% endif %}>Removed</option>
+      </select>
+    </div>
+    <div class="filter-bar__actions">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a class="btn btn-secondary" href="{{ url_for('admin.items') }}">Reset</a>
+    </div>
+  </form>
+
+  {% if items_list %}
+    <div class="table-wrap">
+      <table class="responsive-table">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Item</th>
+            <th scope="col">Owner</th>
+            <th scope="col">Area</th>
+            <th scope="col">Status</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items_list %}
+            <tr>
+              <td data-label="ID" class="tabular">{{ item.id }}</td>
+              <td data-label="Item">
+                <a href="{{ url_for('items.detail', item_id=item.id) }}">{{ item.title }}</a>
+              </td>
+              <td data-label="Owner">{{ item.owner.name }}</td>
+              <td data-label="Area">{{ item.area_label }}</td>
+              <td data-label="Status">
+                {% if item.status == "active" %}
+                  {{ status_badge("Active", "success") }}
+                {% elif item.status == "paused" %}
+                  {{ status_badge("Paused", "warning") }}
+                {% else %}
+                  {{ status_badge("Removed", "danger") }}
+                {% endif %}
+              </td>
+              <td data-label="Action">
+                {% if item.status == "removed" %}
+                  <form method="post" action="{{ url_for('admin.restore_item', item_id=item.id) }}" class="inline-admin-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input
+                      type="text"
+                      name="note"
+                      maxlength="300"
+                      class="form-control form-control--inline"
+                      placeholder="Optional note"
+                      aria-label="Restore note for {{ item.title }}"
+                    >
+                    <button type="submit" class="btn btn-secondary btn-sm">Restore</button>
+                  </form>
+                {% else %}
+                  <form
+                    method="post"
+                    action="{{ url_for('admin.remove_item', item_id=item.id) }}"
+                    class="inline-admin-form"
+                    data-confirm="Remove listing '{{ item.title }}'?"
+                  >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input
+                      type="text"
+                      name="note"
+                      maxlength="300"
+                      class="form-control form-control--inline"
+                      placeholder="Optional note"
+                      aria-label="Removal note for {{ item.title }}"
+                    >
+                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state("No matching items", "Adjust your search or status filter.", "Reset filters", url_for("admin.items")) }}
+  {% endif %}
+</section>
+{% endblock %}

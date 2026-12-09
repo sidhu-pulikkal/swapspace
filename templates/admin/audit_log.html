@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state, status_badge with context %}
+
+{% block title %}Admin audit log — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="audit-log-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="audit-log-heading">Admin audit log</h1>
+      <p class="page-subtitle">Permanent record of every moderation action taken by admins.</p>
+    </div>
+    <div class="sub-tabs" role="navigation" aria-label="Admin sections">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.dashboard') }}">Overview</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.users') }}">Users</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.items') }}">Items</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.reports') }}">Reports</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.audit_log') }}" aria-current="page">Audit log</a>
+    </div>
+  </div>
+
+  {% if actions %}
+    <div class="table-wrap">
+      <table class="responsive-table">
+        <thead>
+          <tr>
+            <th scope="col">Time (IST)</th>
+            <th scope="col">Admin</th>
+            <th scope="col">Action</th>
+            <th scope="col">Target</th>
+            <th scope="col">Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for act in actions %}
+            <tr>
+              <td data-label="Time" class="tabular">{{ act.created_at|datetime_ist }}</td>
+              <td data-label="Admin">{{ act.admin.name }}</td>
+              <td data-label="Action">{{ status_badge(act.action_type|replace("_", " "), "neutral") }}</td>
+              <td data-label="Target" class="tabular">{{ act.target_type }} #{{ act.target_id }}</td>
+              <td data-label="Note">{{ act.note or "—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state("No audit actions yet", "Every suspend, remove, restore, resolve, or dismiss action is logged here.") }}
+  {% endif %}
+</section>
+{% endblock %}

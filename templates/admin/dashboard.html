@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge with context %}
+
+{% block title %}Admin dashboard — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="admin-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="admin-heading">Admin dashboard</h1>
+      <p class="page-subtitle">Moderation counts, report queue, and audit log.</p>
+    </div>
+    <div class="sub-tabs" role="navigation" aria-label="Admin sections">
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.dashboard') }}" aria-current="page">Overview</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.users') }}">Users</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.items') }}">Items</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.reports') }}">Reports</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.audit_log') }}">Audit log</a>
+    </div>
+  </div>
+
+  <div class="admin-stats tabular">
+    <div class="stat-box">
+      <span class="stat-box__label">Total users</span>
+      <strong class="stat-box__value">{{ counts.total_users }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-box__label">Suspended users</span>
+      <strong class="stat-box__value">{{ counts.suspended_users }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-box__label">Active items</span>
+      <strong class="stat-box__value">{{ counts.active_items }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-box__label">Open reports</span>
+      <strong class="stat-box__value">{{ counts.open_reports }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-box__label">Borrow requests</span>
+      <strong class="stat-box__value">{{ counts.borrow_requests }}</strong>
+    </div>
+  </div>
+
+  <div class="section-top-gap">
+    <div class="page-header page-header--split">
+      <h2 class="section__title section__title--flush">Recent admin actions</h2>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.audit_log') }}">Full audit log</a>
+    </div>
+
+    {% if recent_actions %}
+      <div class="table-wrap">
+        <table class="responsive-table">
+          <thead>
+            <tr>
+              <th scope="col">Time (IST)</th>
+              <th scope="col">Admin</th>
+              <th scope="col">Action</th>
+              <th scope="col">Target</th>
+              <th scope="col">Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for act in recent_actions %}
+              <tr>
+                <td data-label="Time" class="tabular">{{ act.created_at|datetime_ist }}</td>
+                <td data-label="Admin">{{ act.admin.name }}</td>
+                <td data-label="Action">{{ status_badge(act.action_type|replace("_", " "), "neutral") }}</td>
+                <td data-label="Target" class="tabular">{{ act.target_type }} #{{ act.target_id }}</td>
+                <td data-label="Note">{{ act.note or "—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="panel">
+        <p class="muted-text">No admin actions recorded yet.</p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

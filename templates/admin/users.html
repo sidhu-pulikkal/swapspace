@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state, status_badge with context %}
+
+{% block title %}Admin users — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="admin-users-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="admin-users-heading">Users</h1>
+      <p class="page-subtitle">Search user accounts and suspend or unsuspend access.</p>
+    </div>
+    <div class="sub-tabs" role="navigation" aria-label="Admin sections">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.dashboard') }}">Overview</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.users') }}" aria-current="page">Users</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.items') }}">Items</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.reports') }}">Reports</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.audit_log') }}">Audit log</a>
+    </div>
+  </div>
+
+  <form class="admin-filter-bar" method="get" action="{{ url_for('admin.users') }}">
+    <div class="filter-bar__field">
+      <label class="form-label" for="admin-user-q">Name or email</label>
+      <input id="admin-user-q" name="q" type="search" class="form-control" value="{{ q }}">
+    </div>
+    <div class="filter-bar__field">
+      <label class="form-label" for="admin-user-status">Status</label>
+      <select id="admin-user-status" name="status" class="form-control">
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All</option>
+        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+        <option value="suspended" {% if status_filter == 'suspended' %}selected{% endif %}>Suspended</option>
+      </select>
+    </div>
+    <div class="filter-bar__actions">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a class="btn btn-secondary" href="{{ url_for('admin.users') }}">Reset</a>
+    </div>
+  </form>
+
+  {% if users_list %}
+    <div class="table-wrap">
+      <table class="responsive-table">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Name</th>
+            <th scope="col">Email</th>
+            <th scope="col">Role</th>
+            <th scope="col">Status</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user in users_list %}
+            <tr>
+              <td data-label="ID" class="tabular">{{ user.id }}</td>
+              <td data-label="Name">
+                <a href="{{ url_for('profile.public_profile', user_id=user.id) }}">{{ user.name }}</a>
+              </td>
+              <td data-label="Email">{{ user.email }}</td>
+              <td data-label="Role">{{ user.role }}</td>
+              <td data-label="Status">
+                {% if user.is_suspended %}
+                  {{ status_badge("Suspended", "danger") }}
+                {% else %}
+                  {{ status_badge("Active", "success") }}
+                {% endif %}
+              </td>
+              <td data-label="Action">
+                {% if user.id == current_user.id %}
+                  <span class="muted-text">Current admin</span>
+                {% else %}
+                  <form
+                    method="post"
+                    action="{{ url_for('admin.toggle_suspend_user', user_id=user.id) }}"
+                    class="inline-admin-form"
+                    data-confirm="{{ 'Unsuspend' if user.is_suspended else 'Suspend' }} {{ user.name }}?"
+                  >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input
+                      type="text"
+                      name="note"
+                      maxlength="300"
+                      class="form-control form-control--inline"
+                      placeholder="Optional note"
+                      aria-label="Moderation note for {{ user.name }}"
+                    >
+                    <button
+                      type="submit"
+                      class="btn {{ 'btn-secondary' if user.is_suspended else 'btn-danger' }} btn-sm"
+                    >
+                      {{ "Unsuspend" if user.is_suspended else "Suspend" }}
+                    </button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state("No matching users", "Adjust your search or status filter.", "Reset filters", url_for("admin.users")) }}
+  {% endif %}
+</section>
+{% endblock %}

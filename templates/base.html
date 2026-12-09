@@ -92,6 +92,15 @@
                 {% if request.endpoint in ['profile.public_profile', 'profile.edit'] %}aria-current="page"{% endif %}
               >Profile</a>
             </li>
+            {% if current_user.role == 'admin' %}
+              <li>
+                <a
+                  class="nav-link{% if request.endpoint and request.endpoint.startswith('admin.') %} nav-link--active{% endif %}"
+                  href="{{ url_for('admin.dashboard') }}"
+                  {% if request.endpoint and request.endpoint.startswith('admin.') %}aria-current="page"{% endif %}
+                >Admin</a>
+              </li>
+            {% endif %}
             <li>
               <form method="post" action="{{ url_for('auth.logout') }}" class="nav-logout-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
