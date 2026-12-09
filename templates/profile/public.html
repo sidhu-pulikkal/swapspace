@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}{{ profile_user.name }} — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="profile-name-heading">
+  <div class="panel panel--narrow">
+    <div class="profile-header">
+      <div>
+        <h1 class="profile-header__name" id="profile-name-heading">{{ profile_user.name }}</h1>
+        <p class="profile-header__meta">
+          <span class="inline-icon-text">
+            {{ icon("map-pin") }}
+            <span>{{ profile_user.area_label or "Neighbourhood not set yet" }}</span>
+          </span>
+        </p>
+        <p class="profile-header__meta tabular">
+          Member since {{ profile_user.created_at|date_ist }}
+        </p>
+      </div>
+
+      {% if is_own_profile %}
+        <div class="profile-header__actions">
+          <a class="btn btn-secondary" href="{{ url_for('profile.edit') }}">Edit profile</a>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if is_own_profile %}
+      <p class="profile-privacy-note">
+        Your email address and phone number are private and never appear on this public profile.
+      </p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

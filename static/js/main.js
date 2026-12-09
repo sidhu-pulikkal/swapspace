@@ -69,4 +69,133 @@ document.addEventListener("DOMContentLoaded", function () {
       btn.disabled = true;
     });
   });
+
+  // 4. Shared Leaflet approximate-area map picker (runs only on pages with #location-picker-map).
+  var mapEl = document.getElementById("location-picker-map");
+  if (mapEl) {
+    var latInput = document.getElementById(mapEl.dataset.latInput || "latitude");
+    var lngInput = document.getElementById(mapEl.dataset.lngInput || "longitude");
+    var areaInput = document.getElementById(mapEl.dataset.areaInput || "area_label");
+    var statusEl = document.getElementById("map-status-msg");
+    var clearBtn = document.getElementById("clear-location-btn");
+    var presetBtns = document.querySelectorAll("[data-area-preset]");
+
+    var defaultLat = parseFloat(mapEl.dataset.defaultLat || "12.90");
+    var defaultLng = parseFloat(mapEl.dataset.defaultLng || "74.85");
+    var leafletMap = null;
+    var leafletMarker = null;
+
+    function roundToTwo(num) {
+      return (Math.round(num * 100) / 100).toFixed(2);
+    }
+
+    function setStatus(text, isError) {
+      if (!statusEl) {
+        return;
+      }
+      statusEl.textContent = text;
+      statusEl.classList.toggle("map-status--error", Boolean(isError));
+    }
+
+    function updateMarker(lat, lng) {
+      if (!leafletMap || typeof L === "undefined") {
+        return;
+      }
+      if (!leafletMarker) {
+        leafletMarker = L.marker([lat, lng]).addTo(leafletMap);
+      } else {
+        leafletMarker.setLatLng([lat, lng]);
+      }
+      leafletMap.setView([lat, lng], Math.max(leafletMap.getZoom(), 13));
+    }
+
+    function setCoordinates(lat, lng) {
+      var rLat = roundToTwo(lat);
+      var rLng = roundToTwo(lng);
+      if (latInput) {
+        latInput.value = rLat;
+      }
+      if (lngInput) {
+        lngInput.value = rLng;
+      }
+      updateMarker(parseFloat(rLat), parseFloat(rLng));
+      setStatus("Selected approximate coordinates: " + rLat + ", " + rLng, false);
+    }
+
+    function clearCoordinates() {
+      if (latInput) {
+        latInput.value = "";
+      }
+      if (lngInput) {
+        lngInput.value = "";
+      }
+      if (leafletMap && leafletMarker) {
+        leafletMap.removeLayer(leafletMarker);
+        leafletMarker = null;
+      }
+      setStatus("Location cleared.", false);
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener("click", clearCoordinates);
+    }
+
+    presetBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var presetLabel = btn.getAttribute("data-preset-label");
+        var pLat = parseFloat(btn.getAttribute("data-preset-lat"));
+        var pLng = parseFloat(btn.getAttribute("data-preset-lng"));
+        if (areaInput && presetLabel) {
+          areaInput.value = presetLabel;
+        }
+        if (!isNaN(pLat) && !isNaN(pLng)) {
+          setCoordinates(pLat, pLng);
+        }
+      });
+    });
+
+    if (typeof L === "undefined") {
+      mapEl.innerHTML =
+        '<div class="map-fallback">Map library could not load. Choose a Mangaluru preset above or enter approximate coordinates below.</div>';
+      setStatus("Map offline — area presets and coordinate inputs still work.", true);
+    } else {
+      var existingLat = latInput ? parseFloat(latInput.value) : NaN;
+      var existingLng = lngInput ? parseFloat(lngInput.value) : NaN;
+      var startLat = !isNaN(existingLat) ? existingLat : defaultLat;
+      var startLng = !isNaN(existingLng) ? existingLng : defaultLng;
+
+      leafletMap = L.map(mapEl).setView([startLat, startLng], 13);
+
+      var tileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      });
+
+      var tileErrorShown = false;
+      tileLayer.on("tileerror", function () {
+        if (!tileErrorShown) {
+          tileErrorShown = true;
+          setStatus(
+            "Map tiles could not load cleanly. You can still click the map, choose a preset above, or enter coordinates below.",
+            true
+          );
+        }
+      });
+      tileLayer.addTo(leafletMap);
+
+      if (!isNaN(existingLat) && !isNaN(existingLng)) {
+        updateMarker(existingLat, existingLng);
+        setStatus(
+          "Current approximate coordinates: " + roundToTwo(existingLat) + ", " + roundToTwo(existingLng),
+          false
+        );
+      } else {
+        setStatus("Click on the map or choose a Mangaluru preset to set your approximate area.", false);
+      }
+
+      leafletMap.on("click", function (e) {
+        setCoordinates(e.latlng.lat, e.latlng.lng);
+      });
+    }
+  }
 });

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import form_field %}
+
+{% block title %}Edit profile — SWAPSPACE{% endblock %}
+
+{% block extra_head %}
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+  crossorigin=""
+>
+{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="edit-profile-heading">
+  <div class="page-header">
+    <h1 id="edit-profile-heading">Edit profile</h1>
+    <p class="page-subtitle">
+      Set your display name, optional private phone, and approximate neighbourhood in Mangaluru.
+    </p>
+  </div>
+
+  <div class="panel panel--narrow">
+    <form method="post" action="{{ url_for('profile.edit') }}" novalidate>
+      {{ form.hidden_tag() }}
+
+      {{ form_field(form.name, required=True) }}
+      {{ form_field(
+        form.phone,
+        hint="Optional. Never shown publicly; shared only with the other person after a borrow request is approved.",
+        placeholder="For example, 9876543210"
+      ) }}
+      {{ form_field(
+        form.area_label,
+        hint="For example: Kottara Chowki, Kavoor, Kadri, Bejai, Lalbagh, or Surathkal.",
+        placeholder="Kadri"
+      ) }}
+
+      <div class="map-picker-block">
+        <div class="map-picker-block__header">
+          <span class="form-label">Pick your approximate area on the map</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="clear-location-btn">
+            Clear location
+          </button>
+        </div>
+
+        <div class="area-presets" role="group" aria-label="Quick Mangaluru area presets">
+          {% for preset in area_presets %}
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-area-preset
+              data-preset-label="{{ preset.label }}"
+              data-preset-lat="{{ preset.lat }}"
+              data-preset-lng="{{ preset.lng }}"
+            >
+              {{ icon("map-pin") }}
+              <span>{{ preset.label }}</span>
+            </button>
+          {% endfor %}
+        </div>
+
+        <div
+          id="location-picker-map"
+          class="map-canvas"
+          data-default-lat="{{ default_lat }}"
+          data-default-lng="{{ default_lng }}"
+          data-lat-input="latitude"
+          data-lng-input="longitude"
+          data-area-input="area_label"
+          aria-label="Approximate area map picker"
+        ></div>
+
+        <p class="map-note">Shown as an approximate area, not an exact address.</p>
+        <p class="map-status" id="map-status-msg" role="status"></p>
+
+        <div class="coord-grid">
+          {{ form_field(form.latitude, hint="Rounded to 2 decimals (e.g. 12.89).") }}
+          {{ form_field(form.longitude, hint="Rounded to 2 decimals (e.g. 74.85).") }}
+        </div>
+      </div>
+
+      <div class="form-actions form-actions--row">
+        <button type="submit" class="btn btn-primary">Save profile</button>
+        <a class="btn btn-secondary" href="{{ url_for('profile.public_profile', user_id=current_user.id) }}">
+          Cancel
+        </a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+  crossorigin=""
+  defer
+></script>
+{% endblock %}

@@ -22,13 +22,16 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 - **User session**: A temporary signed cookie that remembers which user is logged in across page visits until they log out or their account is suspended.
 - **Open redirect**: A security flaw where a tampered `?next=` query parameter sends a user off-site after login; we block external URLs so redirects only stay on SWAPSPACE.
 - **Server-side validation**: Checking every form field in Python (`WTForms`) on the server before saving, rather than trusting browser checks alone.
+- **Leaflet**: A lightweight open-source JavaScript library for displaying interactive maps using OpenStreetMap tiles.
+- **Coordinates (latitude & longitude)**: Numeric north/south and east/west map positions, rounded here to 2 decimal places (`approx. 1.1 km` grid) so exact home addresses are never stored.
+- **SRI (Subresource Integrity)**: A security hash (`integrity="sha256-..."`) on external CSS/JS CDN links so the browser rejects the file if it was tampered with.
 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 2 — Accounts
-- **Completed:** Milestone 0, Milestone 1 (verified in SQLite test DB + MySQL 8 DDL), and Milestone 2 (register, login, logout, suspension check; verified via automated tests and browser inspection in SQLite test DB)
-- **Next milestone:** Milestone 3 — Profiles (`routes/profile.py`, edit profile, Leaflet map picker, public profile without email or phone)
+- **Current milestone:** Milestone 3 — Profiles
+- **Completed:** Milestones 0–3 (Skeleton, Database models, Accounts, Profiles + Leaflet 1.9.4 map picker; verified in SQLite test DB)
+- **Next milestone:** Milestone 4 — Items and uploads (`routes/items.py`, create/edit/pause/soft-delete, Pillow photo verification, My items)
 
 ---
 
@@ -132,3 +135,29 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 3: Profiles (edit profile, map picker for approximate coordinates rounded to 2 decimals, public profile without email or phone).
+
+---
+
+## Milestone 3: Profiles
+
+### Technical Decisions
+- **Profile Blueprint (`routes/profile.py`):** Added `/profile/edit` (authenticated, edits only `current_user`) and `/profile/<id>` (public profile showing `name`, `area_label`, and `Member since` date in IST, returning `404` for missing or suspended users). Never renders `email` or `phone` on public profiles.
+- **Approximate Coordinate Rounding (`utils.py`):** Added `round_coord()` to round `latitude` and `longitude` to 2 decimal places (`Decimal.quantize(Decimal("0.01"))`) on save, alongside Mangaluru neighbourhood defaults and presets (`Kottara Chowki`, `Kavoor`, `Kadri`, `Bejai`, `Lalbagh`, `Surathkal`).
+- **Pinned Leaflet 1.9.4 Map Picker:** Loaded Leaflet `1.9.4` with SRI hashes and OpenStreetMap attribution exclusively on `templates/profile/edit.html`, displaying `"Shown as an approximate area, not an exact address."` and a clear text fallback plus Mangaluru preset buttons if offline or if tiles fail to load.
+
+### Files Created or Changed
+- `routes/profile.py`: Profile form validation, edit route, and public profile route.
+- `templates/profile/edit.html`, `templates/profile/public.html`: Profile edit form with map picker and public profile view.
+- `templates/_icons.html`: Added Lucide `map-pin` and `user` SVG icons.
+- `templates/base.html`: Updated signed-in navbar to include a direct `Profile` link.
+- `utils.py`, `app.py`, `static/js/main.js`, `static/css/style.css`, `PROJECT_NOTES.md`: Registered `profile_bp`, added shared `initLocationPicker` JS, coordinate rounding helpers, and responsive profile/map styles.
+
+### Database Tables Added
+- None (uses `users` table from Milestone 1).
+
+### Verification & Notes
+- `test_m0.py`, `test_m1.py`, `test_m2.py`, and `test_m3.py` passed against an isolated SQLite test database (including 2-decimal coordinate rounding, partial coordinate rejection, Leaflet isolation to `edit.html` only, `404` on suspended public profiles, and confirming email/phone never appear in `/profile/<id>` HTML).
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306`.
+
+### Next Step
+- Milestone 4: Items and uploads (create, edit, pause, soft delete, verified photo uploads up to 4 per item, My items).

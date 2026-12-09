@@ -3,13 +3,37 @@ Formatting and shared helper functions for SWAPSPACE templates and routes.
 """
 
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 try:
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 except ImportError:  # pragma: no cover - Python 3.11+ includes zoneinfo
     ZoneInfo = None
     ZoneInfoNotFoundError = Exception
+
+
+# Default Mangaluru map centre and common approximate area presets (rounded to 2 decimals).
+MANGALURU_DEFAULT_LAT = 12.90
+MANGALURU_DEFAULT_LNG = 74.85
+MANGALURU_AREA_PRESETS = [
+    {"label": "Kottara Chowki", "lat": "12.91", "lng": "74.83"},
+    {"label": "Kavoor", "lat": "12.93", "lng": "74.86"},
+    {"label": "Kadri", "lat": "12.89", "lng": "74.85"},
+    {"label": "Bejai", "lat": "12.89", "lng": "74.85"},
+    {"label": "Lalbagh", "lat": "12.88", "lng": "74.84"},
+    {"label": "Surathkal", "lat": "12.97", "lng": "74.78"},
+]
+
+
+def round_coord(value):
+    """
+    Round a latitude or longitude value to 2 decimal places as a Decimal.
+    Rounding keeps approximate neighbourhoods usable without storing exact addresses.
+    """
+    if value is None or str(value).strip() == "":
+        return None
+    dec = Decimal(str(value).strip())
+    return dec.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 # India Standard Time (UTC+05:30) has no daylight saving changes.

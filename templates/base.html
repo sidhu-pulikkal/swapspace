@@ -48,8 +48,12 @@
             <a class="nav-link" href="{{ url_for('main.home') }}#how-it-works">How it works</a>
           </li>
           {% if current_user.is_authenticated %}
-            <li class="nav-item-user">
-              <span class="nav-user">Signed in as {{ current_user.name }}</span>
+            <li>
+              <a
+                class="nav-link{% if request.endpoint in ['profile.public_profile', 'profile.edit'] %} nav-link--active{% endif %}"
+                href="{{ url_for('profile.public_profile', user_id=current_user.id) }}"
+                {% if request.endpoint in ['profile.public_profile', 'profile.edit'] %}aria-current="page"{% endif %}
+              >Profile</a>
             </li>
             <li>
               <form method="post" action="{{ url_for('auth.logout') }}" class="nav-logout-form">
