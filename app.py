@@ -4,10 +4,12 @@ Main Flask application factory and local entry point for SWAPSPACE.
 
 import os
 from flask import Flask, render_template
+from flask_login import current_user
 
 from config import Config
 from extensions import csrf, db, login_manager
 from routes.auth import auth_bp
+from routes.borrow import borrow_bp
 from routes.items import items_bp
 from routes.main import main_bp
 from routes.profile import profile_bp
@@ -52,6 +54,22 @@ def create_app(config_class=Config):
     app.register_blueprint(auth_bp)
     app.register_blueprint(profile_bp)
     app.register_blueprint(items_bp)
+    app.register_blueprint(borrow_bp)
+
+    @app.context_processor
+    def inject_unread_notifications():
+        """Make unread in-app notification count available in the base navbar."""
+        if current_user.is_authenticated:
+            from models import Notification
+
+            count = db.session.execute(
+                db.select(db.func.count(Notification.id)).where(
+                    Notification.user_id == current_user.id,
+                    Notification.is_read.is_(False),
+                )
+            ).scalar_one()
+            return {"unread_notifications_count": int(count or 0)}
+        return {"unread_notifications_count": 0}
 
     # Custom error pages (never expose stack traces).
     @app.errorhandler(403)

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import status_badge with context %}
+
+{% block title %}Borrow request #{{ req.id }} — SWAPSPACE{% endblock %}
+
+{% block content %}
+<div class="breadcrumb-row">
+  <a class="inline-icon-text" href="{{ url_for('borrow.my_requests') }}">
+    {{ icon("arrow-left") }}
+    <span>Back to requests</span>
+  </a>
+</div>
+
+<section class="page-section" aria-labelledby="request-detail-heading">
+  <div class="panel panel--narrow">
+    <div class="page-header page-header--split">
+      <div>
+        <h1 id="request-detail-heading">{{ req.item.title }}</h1>
+        <p class="page-subtitle tabular">
+          {{ req.start_date|date_ist }} to {{ req.end_date|date_ist }}
+          ({{ (req.end_date - req.start_date).days + 1 }} day{{ "" if (req.end_date - req.start_date).days == 0 else "s" }})
+        </p>
+      </div>
+      <div>
+        {% if req.status == "pending" %}
+          {{ status_badge("Pending", "neutral") }}
+        {% elif req.status == "approved" %}
+          {{ status_badge("Approved", "info") }}
+        {% elif req.status == "handed_over" %}
+          {{ status_badge("Handed over", "info") }}
+        {% elif req.status == "returned" %}
+          {{ status_badge("Returned", "success") }}
+        {% elif req.status == "rejected" %}
+          {{ status_badge("Rejected", "danger") }}
+        {% elif req.status == "cancelled" %}
+          {{ status_badge("Cancelled", "neutral") }}
+        {% endif %}
+      </div>
+    </div>
+
+    {% if req.status in ("rejected", "cancelled") %}
+      <div class="final-status-box">
+        <p>
+          <strong>Final status:</strong> {{ req.status|capitalize }}.
+          {% if req.decision_reason %}
+            Reason: {{ req.decision_reason }}
+          {% endif %}
+        </p>
+      </div>
+    {% else %}
+      <h2 class="section-subheading">Progress</h2>
+      <ol class="step-progress">
+        {% for step in steps %}
+          <li class="step-progress__item step-progress__item--{{ step.state }}">
+            <span class="step-progress__marker tabular" aria-hidden="true">
+              {% if step.state == "done" %}
+                {{ icon("check") }}
+              {% else %}
+                {{ loop.index }}
+              {% endif %}
+            </span>
+            <span class="step-progress__label">
+              {{ step.label }}
+              {% if step.state == "current" %}
+                <span class="sr-only"> (current step)</span>
+              {% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ol>
+    {% endif %}
+
+    <dl class="detail-kv-list">
+      <div class="detail-kv-row">
+        <dt>Item</dt>
+        <dd><a href="{{ url_for('items.detail', item_id=req.item.id) }}">{{ req.item.title }}</a></dd>
+      </div>
+      <div class="detail-kv-row">
+        <dt>Owner</dt>
+        <dd><a href="{{ url_for('profile.public_profile', user_id=req.item.owner.id) }}">{{ req.item.owner.name }}</a></dd>
+      </div>
+      <div class="detail-kv-row">
+        <dt>Borrower</dt>
+        <dd><a href="{{ url_for('profile.public_profile', user_id=req.borrower.id) }}">{{ req.borrower.name }}</a></dd>
+      </div>
+      <div class="detail-kv-row">
+        <dt>Requested on</dt>
+        <dd class="tabular">{{ req.created_at|datetime_ist }}</dd>
+      </div>
+      {% if req.message %}
+        <div class="detail-kv-row">
+          <dt>Message</dt>
+          <dd>{{ req.message }}</dd>
+        </div>
+      {% endif %}
+    </dl>
+
+    {% if is_borrower and req.status == "pending" %}
+      <div class="form-actions">
+        <form
+          method="post"
+          action="{{ url_for('borrow.cancel_request', request_id=req.id) }}"
+          data-confirm="Cancel this borrow request?"
+        >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger">Cancel request</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

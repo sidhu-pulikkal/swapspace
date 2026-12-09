@@ -31,13 +31,15 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 - **Bounding box**: A fast rectangle (`min/max` latitude and longitude) check in SQL that narrows nearby items before Python calculates exact Haversine distances.
 - **Pagination**: Splitting long lists of results into pages (`12` items per page on Browse) so pages load quickly.
 - **Error handler (`403`, `404`, `500`)**: Custom Flask pages shown when access is denied (`403`), a page is missing (`404`), or a server crash occurs (`500`), hiding technical tracebacks from users.
+- **Context processor**: A small Flask hook (`@app.context_processor`) that automatically passes shared data (like unread notification counts) to every HTML template.
+- **Overlap check**: Verifying that requested `start_date` and `end_date` do not collide with any existing approved or handed-over booking (`existing.start <= new.end` and `existing.end >= new.start`).
 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 6 — Item detail, report, and custom error pages
-- **Completed:** Milestones 0–6 (Skeleton, Database models, Accounts, Profiles, Items & uploads, Browse & search, Item detail/report/errors; verified in SQLite test DB)
-- **Next milestone:** Milestone 7 — Borrow requests and notifications (`routes/borrow.py`, date validation, cancel, My requests, notifications page and navbar unread count)
+- **Current milestone:** Milestone 7 — Borrow requests and notifications
+- **Completed:** Milestones 0–7 (Skeleton, DB, Accounts, Profiles, Items & uploads, Browse, Item detail/report/errors, Borrow requests & notifications; verified in SQLite test DB)
+- **Next milestone:** Milestone 8 — Owner decisions (`Incoming requests`, approve/reject with optional reason, overlap re-check, phone reveal after approval)
 
 ---
 
@@ -241,3 +243,27 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 7: Borrow requests and in-app notifications (date validation, borrower cancel, My requests, owner notification, unread count in navbar).
+
+---
+
+## Milestone 7: Borrow Requests and Notifications
+
+### Technical Decisions
+- **Borrow Blueprint (`routes/borrow.py`):** Added `BorrowRequestForm` (`start_date`, `end_date`, optional `message` up to 300 chars) enforcing IST `today` check (no past dates), `end_date >= start_date`, maximum 7 inclusive days, no self-borrowing (`403`), no overlap with `approved`/`handed_over` bookings, and no duplicate pending request by the same user for the same item.
+- **Borrower Cancellation & Notifications:** Borrowers can cancel pending requests via CSRF-protected POST with confirmation; owners receive an in-app notification immediately on creation and cancellation. Added `/borrow/notifications` with unread text weight + `"Unread"` label (no pulsing dot), per-item and `"Mark all as read"` POST routes, and a navbar unread count via `@app.context_processor`.
+- **Responsive Navigation & Tables:** Updated desktop nav breakpoint to `1024px` (`style.css` + `main.js`) so tablet (`768px`) keeps the clean Menu drawer without crowding, and added stacked mobile rows (`.responsive-table`) for `/borrow/my-requests` plus the plain 4-step progress list on `/borrow/requests/<id>`.
+
+### Files Created or Changed
+- `routes/borrow.py`, `routes/items.py`, `app.py`: Created `borrow_bp`, wired `BorrowRequestForm` into `items.detail`, registered `borrow_bp` and `inject_unread_notifications`.
+- `templates/borrow/my_requests.html`, `templates/borrow/detail.html`, `templates/notifications/list.html`, `templates/items/detail.html`, `templates/base.html`, `templates/_icons.html`: Added My requests, request detail step progress, notifications list, navbar links (`My requests`, `Alerts (N)`), and `bell`/`calendar`/`check` Lucide icons.
+- `static/js/main.js`, `static/css/style.css`, `PROJECT_NOTES.md`: Aligned `1024px` menu JS breakpoint, added responsive table, progress steps, notification list styles, and Milestone 7 notes.
+
+### Database Tables Added
+- None (uses `borrow_requests` and `notifications` from Milestone 1).
+
+### Verification & Notes
+- `test_m0.py` through `test_m7.py` passed against an isolated SQLite test database (past-date/date-order/7-day/overlap/duplicate-pending validation, self-borrow `403`, stranger `403`, owner notification + navbar unread count `(1)`, mark read, and borrower cancel).
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306`.
+
+### Next Step
+- Milestone 8: Owner decisions (`Incoming requests`, approve/reject with optional reason, overlap re-check before approval, phone numbers visible only after approval).

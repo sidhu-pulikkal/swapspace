@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state, status_badge with context %}
+
+{% block title %}Notifications — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="notifications-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="notifications-heading">Notifications</h1>
+      <p class="page-subtitle">In-app updates about your borrow requests and listings.</p>
+    </div>
+    {% if notifications|selectattr("is_read", "equalto", false)|list %}
+      <form method="post" action="{{ url_for('borrow.mark_all_notifications_read') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary btn-sm">Mark all as read</button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if notifications %}
+    <ul class="notif-list">
+      {% for notif in notifications %}
+        <li class="notif-item{% if not notif.is_read %} notif-item--unread{% endif %}">
+          <div class="notif-item__body">
+            <p class="notif-item__message">
+              {% if not notif.is_read %}
+                {{ status_badge("Unread", "info") }}
+              {% endif %}
+              <span>{{ notif.message }}</span>
+            </p>
+            <p class="notif-item__time tabular">{{ notif.created_at|datetime_ist }}</p>
+          </div>
+          <div class="notif-item__actions">
+            {% if notif.link_url %}
+              <form method="post" action="{{ url_for('borrow.mark_notification_read', notif_id=notif.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="open" value="1">
+                <button type="submit" class="btn btn-secondary btn-sm">Open</button>
+              </form>
+            {% endif %}
+            {% if not notif.is_read %}
+              <form method="post" action="{{ url_for('borrow.mark_notification_read', notif_id=notif.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-secondary btn-sm">Mark as read</button>
+              </form>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    {{ empty_state(
+      "No notifications yet",
+      "When someone requests one of your items or responds to your request, it will appear here.",
+      "Browse nearby items",
+      url_for("items.browse")
+    ) }}
+  {% endif %}
+</section>
+{% endblock %}

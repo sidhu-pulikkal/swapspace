@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% from "_macros.html" import status_badge with context %}
+{% from "_macros.html" import form_field, status_badge with context %}
 
 {% block title %}{{ item.title }} — SWAPSPACE{% endblock %}
 
@@ -130,10 +130,28 @@
         <a class="btn btn-secondary btn-block" href="{{ url_for('items.edit', item_id=item.id) }}">Edit item</a>
       {% elif item.status != "active" %}
         <p class="muted-text">This item is not currently open for new requests.</p>
-      {% else %}
-        <p class="muted-text">
-          Borrow request dates and messaging open in the next milestone.
+      {% elif not current_user.is_authenticated %}
+        <p class="muted-text section-gap-sm">
+          Log in to choose borrow dates and send a request to {{ item.owner.name }}.
         </p>
+        <a
+          class="btn btn-primary btn-block"
+          href="{{ url_for('auth.login', next=url_for('items.detail', item_id=item.id)) }}"
+        >Log in to request</a>
+      {% else %}
+        <form method="post" action="{{ url_for('borrow.create_request', item_id=item.id) }}" novalidate>
+          {{ request_form.hidden_tag() }}
+          {{ form_field(request_form.start_date, required=True) }}
+          {{ form_field(request_form.end_date, required=True, hint="Up to 7 days inclusive.") }}
+          {{ form_field(
+            request_form.message,
+            hint="Up to 300 characters. Explain when and why you need it.",
+            rows=3
+          ) }}
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-block">Send borrow request</button>
+          </div>
+        </form>
       {% endif %}
     </div>
   </aside>

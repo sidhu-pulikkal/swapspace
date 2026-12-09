@@ -68,6 +68,25 @@
             </li>
             <li>
               <a
+                class="nav-link{% if request.endpoint in ['borrow.my_requests', 'borrow.request_detail'] %} nav-link--active{% endif %}"
+                href="{{ url_for('borrow.my_requests') }}"
+                {% if request.endpoint in ['borrow.my_requests', 'borrow.request_detail'] %}aria-current="page"{% endif %}
+              >My requests</a>
+            </li>
+            <li>
+              <a
+                class="nav-link{% if request.endpoint == 'borrow.notifications' %} nav-link--active{% endif %}"
+                href="{{ url_for('borrow.notifications') }}"
+                {% if request.endpoint == 'borrow.notifications' %}aria-current="page"{% endif %}
+              >
+                <span>Alerts</span>
+                {% if unread_notifications_count > 0 %}
+                  <span class="nav-count tabular">({{ unread_notifications_count }})</span>
+                {% endif %}
+              </a>
+            </li>
+            <li>
+              <a
                 class="nav-link{% if request.endpoint in ['profile.public_profile', 'profile.edit'] %} nav-link--active{% endif %}"
                 href="{{ url_for('profile.public_profile', user_id=current_user.id) }}"
                 {% if request.endpoint in ['profile.public_profile', 'profile.edit'] %}aria-current="page"{% endif %}

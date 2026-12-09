@@ -31,16 +31,16 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
 
-    // Close the mobile menu when a link inside it is activated on small screens.
+    // Close the mobile menu when a link inside it is activated on small/tablet screens.
     primaryNav.addEventListener("click", function (event) {
-      if (event.target.closest("a") && window.innerWidth < 768) {
+      if (event.target.closest("a") && window.innerWidth < 1024) {
         setMenuOpen(false);
       }
     });
 
     // Reset menu state when resizing to desktop width.
     window.addEventListener("resize", function () {
-      if (window.innerWidth >= 768 && primaryNav.classList.contains("is-open")) {
+      if (window.innerWidth >= 1024 && primaryNav.classList.contains("is-open")) {
         setMenuOpen(false);
       }
     });

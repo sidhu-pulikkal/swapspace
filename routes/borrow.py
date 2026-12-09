@@ -1,0 +1,334 @@
+"""
+Borrow requests and in-app notifications blueprint for SWAPSPACE.
+"""
+
+from datetime import datetime, timezone
+
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+from flask_wtf import FlaskForm
+from sqlalchemy.orm import selectinload
+from wtforms import DateField, TextAreaField
+from wtforms.validators import DataRequired, Length, Optional
+
+from extensions import db
+from models import BorrowRequest, Item, Notification
+from utils import get_ist_timezone, haversine_km
+
+borrow_bp = Blueprint("borrow", __name__, url_prefix="/borrow")
+
+
+def _today_ist():
+    """Return the current calendar date in Asia/Kolkata (IST)."""
+    return datetime.now(timezone.utc).astimezone(get_ist_timezone()).date()
+
+
+def _strip_text(value):
+    return value.strip() if isinstance(value, str) else value
+
+
+def _dates_overlap(item_id, start_date, end_date):
+    """Return True if [start_date, end_date] overlaps an approved or handed-over booking."""
+    overlap_id = db.session.execute(
+        db.select(BorrowRequest.id).where(
+            BorrowRequest.item_id == item_id,
+            BorrowRequest.status.in_(("approved", "handed_over")),
+            BorrowRequest.start_date <= end_date,
+            BorrowRequest.end_date >= start_date,
+        )
+    ).scalar_one_or_none()
+    return overlap_id is not None
+
+
+class BorrowRequestForm(FlaskForm):
+    """Form for submitting a borrow request on an active item."""
+
+    start_date = DateField(
+        "Start date",
+        format="%Y-%m-%d",
+        validators=[DataRequired(message="Choose a start date.")],
+    )
+    end_date = DateField(
+        "End date",
+        format="%Y-%m-%d",
+        validators=[DataRequired(message="Choose an end date.")],
+    )
+    message = TextAreaField(
+        "Message to owner (optional)",
+        filters=[_strip_text],
+        validators=[
+            Optional(),
+            Length(max=300, message="Message must be 300 characters or fewer."),
+        ],
+    )
+
+    def validate(self, extra_validators=None):
+        ok = super().validate(extra_validators=extra_validators)
+        if not ok:
+            return False
+
+        today = _today_ist()
+        if self.start_date.data < today:
+            self.start_date.errors.append("Start date cannot be in the past.")
+            ok = False
+        if self.end_date.data < self.start_date.data:
+            self.end_date.errors.append("End date cannot be before the start date.")
+            ok = False
+        elif (self.end_date.data - self.start_date.data).days + 1 > 7:
+            self.end_date.errors.append("You can borrow an item for at most 7 days.")
+            ok = False
+        return ok
+
+
+def _create_notification(user_id, message, link_url=None):
+    """Insert an in-app notification row inside the current transaction."""
+    db.session.add(
+        Notification(
+            user_id=user_id,
+            message=message[:300],
+            link_url=link_url,
+        )
+    )
+
+
+def _request_steps(borrow_req):
+    """Build step progression data for a borrow request."""
+    if borrow_req.status in ("rejected", "cancelled"):
+        return []
+    steps = [
+        ("pending", "Requested"),
+        ("approved", "Approved"),
+        ("handed_over", "Handed over"),
+        ("returned", "Returned"),
+    ]
+    order = {"pending": 0, "approved": 1, "handed_over": 2, "returned": 3}
+    current_idx = order.get(borrow_req.status, 0)
+    return [
+        {
+            "key": key,
+            "label": label,
+            "state": "done" if idx < current_idx else ("current" if idx == current_idx else "upcoming"),
+        }
+        for idx, (key, label) in enumerate(steps)
+    ]
+
+
+@borrow_bp.route("/request/<int:item_id>", methods=["POST"])
+@login_required
+def create_request(item_id):
+    """Validate and create a new borrow request for an active item."""
+    item = db.session.execute(
+        db.select(Item)
+        .options(selectinload(Item.images), selectinload(Item.owner))
+        .where(Item.id == item_id)
+    ).scalar_one_or_none()
+    if item is None or item.status != "active" or item.owner.is_suspended:
+        abort(404)
+
+    if item.owner_id == current_user.id:
+        abort(403)
+
+    form = BorrowRequestForm()
+    existing_pending = db.session.execute(
+        db.select(BorrowRequest.id).where(
+            BorrowRequest.item_id == item.id,
+            BorrowRequest.borrower_id == current_user.id,
+            BorrowRequest.status == "pending",
+        )
+    ).scalar_one_or_none()
+
+    if existing_pending is not None:
+        flash("You already have a pending request for this item.", "warning")
+        return redirect(url_for("borrow.request_detail", request_id=existing_pending))
+
+    if form.validate_on_submit():
+        if _dates_overlap(item.id, form.start_date.data, form.end_date.data):
+            form.start_date.errors.append(
+                "Those dates overlap with an approved booking. Check unavailable dates."
+            )
+        else:
+            req = BorrowRequest(
+                item_id=item.id,
+                borrower_id=current_user.id,
+                start_date=form.start_date.data,
+                end_date=form.end_date.data,
+                message=form.message.data or None,
+                status="pending",
+            )
+            db.session.add(req)
+            db.session.flush()
+            _create_notification(
+                user_id=item.owner_id,
+                message=f"{current_user.name} requested '{item.title}'.",
+                link_url=url_for("borrow.request_detail", request_id=req.id),
+            )
+            db.session.commit()
+            flash("Request sent. The owner will see it in their incoming requests.", "success")
+            return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+    distance_km = None
+    if current_user.latitude is not None and current_user.longitude is not None:
+        distance_km = haversine_km(
+            current_user.latitude, current_user.longitude, item.latitude, item.longitude
+        )
+    today_ist = _today_ist()
+    unavailable_bookings = (
+        db.session.execute(
+            db.select(BorrowRequest)
+            .where(
+                BorrowRequest.item_id == item.id,
+                BorrowRequest.status.in_(("approved", "handed_over")),
+                BorrowRequest.end_date >= today_ist,
+            )
+            .order_by(BorrowRequest.start_date.asc())
+        )
+        .scalars()
+        .all()
+    )
+    return (
+        render_template(
+            "items/detail.html",
+            item=item,
+            distance_km=distance_km,
+            unavailable_bookings=unavailable_bookings,
+            is_owner=False,
+            request_form=form,
+        ),
+        400,
+    )
+
+
+@borrow_bp.route("/my-requests")
+@login_required
+def my_requests():
+    """List outgoing borrow requests made by the current user."""
+    reqs = (
+        db.session.execute(
+            db.select(BorrowRequest)
+            .options(selectinload(BorrowRequest.item).selectinload(Item.owner))
+            .where(BorrowRequest.borrower_id == current_user.id)
+            .order_by(BorrowRequest.created_at.desc(), BorrowRequest.id.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return render_template("borrow/my_requests.html", requests_list=reqs)
+
+
+@borrow_bp.route("/requests/<int:request_id>")
+@login_required
+def request_detail(request_id):
+    """Show full timeline and status of a borrow request to borrower, owner, or admin."""
+    req = db.session.execute(
+        db.select(BorrowRequest)
+        .options(
+            selectinload(BorrowRequest.item).selectinload(Item.owner),
+            selectinload(BorrowRequest.borrower),
+        )
+        .where(BorrowRequest.id == request_id)
+    ).scalar_one_or_none()
+    if req is None:
+        abort(404)
+
+    is_borrower = req.borrower_id == current_user.id
+    is_owner = req.item.owner_id == current_user.id
+    is_admin = current_user.role == "admin"
+    if not (is_borrower or is_owner or is_admin):
+        abort(403)
+
+    return render_template(
+        "borrow/detail.html",
+        req=req,
+        is_borrower=is_borrower,
+        is_owner=is_owner,
+        steps=_request_steps(req),
+    )
+
+
+@borrow_bp.route("/requests/<int:request_id>/cancel", methods=["POST"])
+@login_required
+def cancel_request(request_id):
+    """Allow the borrower (or an admin) to cancel a pending request."""
+    req = db.session.execute(
+        db.select(BorrowRequest)
+        .options(selectinload(BorrowRequest.item))
+        .where(BorrowRequest.id == request_id)
+    ).scalar_one_or_none()
+    if req is None:
+        abort(404)
+
+    if req.borrower_id != current_user.id and current_user.role != "admin":
+        abort(403)
+
+    if req.status != "pending":
+        flash("Only pending requests can be cancelled.", "warning")
+        return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+    req.status = "cancelled"
+    _create_notification(
+        user_id=req.item.owner_id,
+        message=f"{current_user.name} cancelled their request for '{req.item.title}'.",
+        link_url=url_for("borrow.request_detail", request_id=req.id),
+    )
+    db.session.commit()
+    flash("Request cancelled.", "info")
+    return redirect(url_for("borrow.my_requests"))
+
+
+@borrow_bp.route("/notifications")
+@login_required
+def notifications():
+    """List in-app notifications for the current user."""
+    items_list = (
+        db.session.execute(
+            db.select(Notification)
+            .where(Notification.user_id == current_user.id)
+            .order_by(Notification.created_at.desc(), Notification.id.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return render_template("notifications/list.html", notifications=items_list)
+
+
+@borrow_bp.route("/notifications/<int:notif_id>/read", methods=["POST"])
+@login_required
+def mark_notification_read(notif_id):
+    """Mark one notification as read and follow its internal link if requested."""
+    notif = db.session.get(Notification, notif_id)
+    if notif is None:
+        abort(404)
+    if notif.user_id != current_user.id and current_user.role != "admin":
+        abort(403)
+
+    if not notif.is_read:
+        notif.is_read = True
+        db.session.commit()
+
+    go_to_link = request.form.get("open") == "1"
+    if go_to_link and notif.link_url and notif.link_url.startswith("/") and not notif.link_url.startswith("//"):
+        return redirect(notif.link_url)
+
+    flash("Notification marked as read.", "info")
+    return redirect(url_for("borrow.notifications"))
+
+
+@borrow_bp.route("/notifications/read-all", methods=["POST"])
+@login_required
+def mark_all_notifications_read():
+    """Mark all unread notifications for the current user as read."""
+    unread = (
+        db.session.execute(
+            db.select(Notification).where(
+                Notification.user_id == current_user.id,
+                Notification.is_read.is_(False),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for notif in unread:
+        notif.is_read = True
+    db.session.commit()
+    flash("All notifications marked as read.", "info")
+    return redirect(url_for("borrow.notifications"))

@@ -17,6 +17,7 @@ from wtforms.validators import DataRequired, Length, Optional, ValidationError
 
 from extensions import db
 from models import ITEM_CATEGORIES, BorrowRequest, Item, ItemImage, Report, User
+from routes.borrow import BorrowRequestForm
 from utils import (
     MANGALURU_AREA_PRESETS,
     MANGALURU_DEFAULT_LAT,
@@ -484,12 +485,14 @@ def detail(item_id):
     )
 
     is_owner = current_user.is_authenticated and current_user.id == item.owner_id
+    request_form = BorrowRequestForm() if (current_user.is_authenticated and not is_owner) else None
     return render_template(
         "items/detail.html",
         item=item,
         distance_km=distance_km,
         unavailable_bookings=unavailable_bookings,
         is_owner=is_owner,
+        request_form=request_form,
     )
 
 
