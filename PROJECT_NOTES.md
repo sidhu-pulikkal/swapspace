@@ -37,9 +37,9 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 8 — Owner decisions
-- **Completed:** Milestones 0–8 (Skeleton, DB, Accounts, Profiles, Items & uploads, Browse, Item detail/report/errors, Borrow requests & notifications, Owner decisions; verified in SQLite test DB)
-- **Next milestone:** Milestone 9 — Handover and return (`handover` / `returned` buttons, timeline timestamps, `Overdue` badge)
+- **Current milestone:** Milestone 9 — Handover and return
+- **Completed:** Milestones 0–9 (Skeleton, DB, Accounts, Profiles, Items & uploads, Browse, Item detail/report/errors, Borrow requests & notifications, Owner decisions, Handover/return/overdue; verified in SQLite test DB)
+- **Next milestone:** Milestone 10 — Reviews and Trust Score (`routes/reviews.py`, 1–5 star reviews, Trust Score formula, `"How trust works"` page)
 
 ---
 
@@ -292,3 +292,27 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 9: Handover and return (owner mark handed over and returned buttons, timeline, `Overdue` badge).
+
+---
+
+## Milestone 9: Handover and Return
+
+### Technical Decisions
+- **Handover & Return Routes (`routes/borrow.py`):** Added CSRF-protected POST `/borrow/requests/<id>/handover` (`approved` -> `handed_over`) and `/return` (`handed_over` -> `returned`), enforcing owner/admin authorisation (`HTTP 403` otherwise), recording UTC timestamps (`handed_over_at`, `returned_at`), and notifying the borrower.
+- **Overdue Detection (`_is_overdue`):** Compares `end_date < today_ist` (Asia/Kolkata date) when `status` is `approved` or `handed_over`, rendering an `Overdue` badge in `my_requests.html`, `incoming.html`, and `borrow/detail.html` until marked returned.
+- **Timeline & Step Progression:** Displays `Requested on`, `Decision on`, `Handed over on`, and `Returned on` timestamps in IST alongside the 4-step status bar.
+
+### Files Created or Changed
+- `routes/borrow.py`: Added `_is_overdue`, `mark_handed_over`, and `mark_returned`.
+- `templates/borrow/detail.html`, `templates/borrow/incoming.html`, `templates/borrow/my_requests.html`: Added handover/return buttons, timeline timestamps, and `Overdue` badges.
+- `static/css/style.css`, `PROJECT_NOTES.md`: Added `.badge-group` alignment and Milestone 9 notes.
+
+### Database Tables Added
+- None (uses `borrow_requests` and `notifications` from Milestone 1).
+
+### Verification & Notes
+- `test_m0.py` through `test_m9.py` passed against an isolated SQLite test database (non-owner `403` on handover/return, return-before-handover guard, `Overdue` badge before return and cleared on return, and IST timeline timestamps).
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306`.
+
+### Next Step
+- Milestone 10: Reviews and Trust Score (one review per side after return, `0`–`100` score formula, trust labels, `"How trust works"` page).

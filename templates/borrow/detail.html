@@ -22,7 +22,7 @@
           ({{ (req.end_date - req.start_date).days + 1 }} day{{ "" if (req.end_date - req.start_date).days == 0 else "s" }})
         </p>
       </div>
-      <div>
+      <div class="badge-group">
         {% if req.status == "pending" %}
           {{ status_badge("Pending", "neutral") }}
         {% elif req.status == "approved" %}
@@ -35,6 +35,9 @@
           {{ status_badge("Rejected", "danger") }}
         {% elif req.status == "cancelled" %}
           {{ status_badge("Cancelled", "neutral") }}
+        {% endif %}
+        {% if is_overdue %}
+          {{ status_badge("Overdue", "danger") }}
         {% endif %}
       </div>
     </div>
@@ -88,6 +91,24 @@
         <dt>Requested on</dt>
         <dd class="tabular">{{ req.created_at|datetime_ist }}</dd>
       </div>
+      {% if req.decided_at %}
+        <div class="detail-kv-row">
+          <dt>Decision on</dt>
+          <dd class="tabular">{{ req.decided_at|datetime_ist }}</dd>
+        </div>
+      {% endif %}
+      {% if req.handed_over_at %}
+        <div class="detail-kv-row">
+          <dt>Handed over on</dt>
+          <dd class="tabular">{{ req.handed_over_at|datetime_ist }}</dd>
+        </div>
+      {% endif %}
+      {% if req.returned_at %}
+        <div class="detail-kv-row">
+          <dt>Returned on</dt>
+          <dd class="tabular">{{ req.returned_at|datetime_ist }}</dd>
+        </div>
+      {% endif %}
       {% if req.message %}
         <div class="detail-kv-row">
           <dt>Message</dt>
@@ -165,6 +186,29 @@
             <button type="submit" class="btn btn-danger">Reject request</button>
           </form>
         </div>
+      </div>
+    {% endif %}
+
+    {% if is_owner and req.status in ("approved", "handed_over") %}
+      <div class="decision-panel">
+        <h2 class="section-subheading">Handover and return</h2>
+        {% if req.status == "approved" %}
+          <p class="muted-text section-gap-sm">
+            Confirm once you have handed the item over to {{ req.borrower.name }}.
+          </p>
+          <form method="post" action="{{ url_for('borrow.mark_handed_over', request_id=req.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-primary">Mark as handed over</button>
+          </form>
+        {% elif req.status == "handed_over" %}
+          <p class="muted-text section-gap-sm">
+            Confirm once {{ req.borrower.name }} has returned the item to you.
+          </p>
+          <form method="post" action="{{ url_for('borrow.mark_returned', request_id=req.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-primary">Mark as returned</button>
+          </form>
+        {% endif %}
       </div>
     {% endif %}
 

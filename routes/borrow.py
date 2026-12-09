@@ -92,6 +92,13 @@ def _create_notification(user_id, message, link_url=None):
     )
 
 
+def _is_overdue(borrow_req, today=None):
+    """Return True if an active approved/handed-over borrow has passed its end_date."""
+    if today is None:
+        today = _today_ist()
+    return borrow_req.status in ("approved", "handed_over") and borrow_req.end_date < today
+
+
 def _request_steps(borrow_req):
     """Build step progression data for a borrow request."""
     if borrow_req.status in ("rejected", "cancelled"):
@@ -213,7 +220,9 @@ def my_requests():
         .scalars()
         .all()
     )
-    return render_template("borrow/my_requests.html", requests_list=reqs)
+    today = _today_ist()
+    overdue_ids = {r.id for r in reqs if _is_overdue(r, today)}
+    return render_template("borrow/my_requests.html", requests_list=reqs, overdue_ids=overdue_ids)
 
 
 @borrow_bp.route("/incoming")
@@ -231,7 +240,9 @@ def incoming_requests():
         .scalars()
         .all()
     )
-    return render_template("borrow/incoming.html", requests_list=reqs)
+    today = _today_ist()
+    overdue_ids = {r.id for r in reqs if _is_overdue(r, today)}
+    return render_template("borrow/incoming.html", requests_list=reqs, overdue_ids=overdue_ids)
 
 
 @borrow_bp.route("/requests/<int:request_id>")
@@ -262,6 +273,7 @@ def request_detail(request_id):
         is_borrower=is_borrower,
         is_owner=is_owner,
         show_phones=show_phones,
+        is_overdue=_is_overdue(req),
         steps=_request_steps(req),
     )
 
@@ -347,6 +359,68 @@ def reject_request(request_id):
     db.session.commit()
     flash("Request rejected.", "info")
     return redirect(url_for("borrow.incoming_requests"))
+
+
+@borrow_bp.route("/requests/<int:request_id>/handover", methods=["POST"])
+@login_required
+def mark_handed_over(request_id):
+    """Mark an approved borrow request as handed over (owner or admin only)."""
+    req = db.session.execute(
+        db.select(BorrowRequest)
+        .options(selectinload(BorrowRequest.item))
+        .where(BorrowRequest.id == request_id)
+    ).scalar_one_or_none()
+    if req is None:
+        abort(404)
+
+    if req.item.owner_id != current_user.id and current_user.role != "admin":
+        abort(403)
+
+    if req.status != "approved":
+        flash("Only approved requests can be marked as handed over.", "warning")
+        return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+    req.status = "handed_over"
+    req.handed_over_at = utc_now()
+    _create_notification(
+        user_id=req.borrower_id,
+        message=f"'{req.item.title}' has been marked as handed over.",
+        link_url=url_for("borrow.request_detail", request_id=req.id),
+    )
+    db.session.commit()
+    flash("Item marked as handed over.", "success")
+    return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+
+@borrow_bp.route("/requests/<int:request_id>/return", methods=["POST"])
+@login_required
+def mark_returned(request_id):
+    """Mark a handed-over borrow request as returned (owner or admin only)."""
+    req = db.session.execute(
+        db.select(BorrowRequest)
+        .options(selectinload(BorrowRequest.item))
+        .where(BorrowRequest.id == request_id)
+    ).scalar_one_or_none()
+    if req is None:
+        abort(404)
+
+    if req.item.owner_id != current_user.id and current_user.role != "admin":
+        abort(403)
+
+    if req.status != "handed_over":
+        flash("Mark the item as handed over before marking it returned.", "warning")
+        return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+    req.status = "returned"
+    req.returned_at = utc_now()
+    _create_notification(
+        user_id=req.borrower_id,
+        message=f"'{req.item.title}' has been marked as returned. You can leave a review.",
+        link_url=url_for("borrow.request_detail", request_id=req.id),
+    )
+    db.session.commit()
+    flash("Item marked as returned. Exchange complete.", "success")
+    return redirect(url_for("borrow.request_detail", request_id=req.id))
 
 
 @borrow_bp.route("/requests/<int:request_id>/cancel", methods=["POST"])

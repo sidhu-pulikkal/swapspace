@@ -43,19 +43,24 @@
                 {{ req.start_date|date_ist }} – {{ req.end_date|date_ist }}
               </td>
               <td data-label="Status">
-                {% if req.status == "pending" %}
-                  {{ status_badge("Pending", "neutral") }}
-                {% elif req.status == "approved" %}
-                  {{ status_badge("Approved", "info") }}
-                {% elif req.status == "handed_over" %}
-                  {{ status_badge("Handed over", "info") }}
-                {% elif req.status == "returned" %}
-                  {{ status_badge("Returned", "success") }}
-                {% elif req.status == "rejected" %}
-                  {{ status_badge("Rejected", "danger") }}
-                {% elif req.status == "cancelled" %}
-                  {{ status_badge("Cancelled", "neutral") }}
-                {% endif %}
+                <div class="badge-group">
+                  {% if req.status == "pending" %}
+                    {{ status_badge("Pending", "neutral") }}
+                  {% elif req.status == "approved" %}
+                    {{ status_badge("Approved", "info") }}
+                  {% elif req.status == "handed_over" %}
+                    {{ status_badge("Handed over", "info") }}
+                  {% elif req.status == "returned" %}
+                    {{ status_badge("Returned", "success") }}
+                  {% elif req.status == "rejected" %}
+                    {{ status_badge("Rejected", "danger") }}
+                  {% elif req.status == "cancelled" %}
+                    {{ status_badge("Cancelled", "neutral") }}
+                  {% endif %}
+                  {% if req.id in overdue_ids %}
+                    {{ status_badge("Overdue", "danger") }}
+                  {% endif %}
+                </div>
               </td>
               <td data-label="Actions">
                 <div class="table-actions">
@@ -74,6 +79,16 @@
                     >
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                    </form>
+                  {% elif req.status == "approved" %}
+                    <form method="post" action="{{ url_for('borrow.mark_handed_over', request_id=req.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-primary btn-sm">Handed over</button>
+                    </form>
+                  {% elif req.status == "handed_over" %}
+                    <form method="post" action="{{ url_for('borrow.mark_returned', request_id=req.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-primary btn-sm">Returned</button>
                     </form>
                   {% endif %}
                 </div>
