@@ -44,10 +44,21 @@
               {% if request.endpoint == 'main.home' %}aria-current="page"{% endif %}
             >Home</a>
           </li>
-          <li>
-            <a class="nav-link" href="{{ url_for('main.home') }}#how-it-works">How it works</a>
-          </li>
           {% if current_user.is_authenticated %}
+            <li>
+              <a
+                class="nav-link{% if request.endpoint == 'items.create' %} nav-link--active{% endif %}"
+                href="{{ url_for('items.create') }}"
+                {% if request.endpoint == 'items.create' %}aria-current="page"{% endif %}
+              >List an item</a>
+            </li>
+            <li>
+              <a
+                class="nav-link{% if request.endpoint in ['items.my_items', 'items.edit'] %} nav-link--active{% endif %}"
+                href="{{ url_for('items.my_items') }}"
+                {% if request.endpoint in ['items.my_items', 'items.edit'] %}aria-current="page"{% endif %}
+              >My items</a>
+            </li>
             <li>
               <a
                 class="nav-link{% if request.endpoint in ['profile.public_profile', 'profile.edit'] %} nav-link--active{% endif %}"
@@ -62,6 +73,9 @@
               </form>
             </li>
           {% else %}
+            <li>
+              <a class="nav-link" href="{{ url_for('main.home') }}#how-it-works">How it works</a>
+            </li>
             <li>
               <a
                 class="nav-link{% if request.endpoint == 'auth.login' %} nav-link--active{% endif %}"

@@ -58,10 +58,15 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  // 3. Disable submit buttons on first submit to prevent accidental duplicate requests.
+  // 3. Confirm destructive actions and prevent double-submission on forms.
   document.addEventListener("submit", function (event) {
     var form = event.target;
     if (!form || form.tagName !== "FORM") {
+      return;
+    }
+    var confirmMessage = form.getAttribute("data-confirm");
+    if (confirmMessage && !window.confirm(confirmMessage)) {
+      event.preventDefault();
       return;
     }
     var buttons = form.querySelectorAll('button[type="submit"], input[type="submit"]');
@@ -69,6 +74,18 @@ document.addEventListener("DOMContentLoaded", function () {
       btn.disabled = true;
     });
   });
+
+  // Toggle daily price field emphasis on item create/edit form when mode changes.
+  var modeSelect = document.getElementById("mode");
+  var priceWrapper = document.getElementById("price-field-wrapper");
+  if (modeSelect && priceWrapper) {
+    function syncModeField() {
+      var isPaid = modeSelect.value === "paid";
+      priceWrapper.hidden = !isPaid;
+    }
+    syncModeField();
+    modeSelect.addEventListener("change", syncModeField);
+  }
 
   // 4. Shared Leaflet approximate-area map picker (runs only on pages with #location-picker-map).
   var mapEl = document.getElementById("location-picker-map");

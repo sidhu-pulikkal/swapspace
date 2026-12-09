@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import empty_state, status_badge %}
+
+{% block title %}My items — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="my-items-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="my-items-heading">My items</h1>
+      <p class="page-subtitle">Manage your listings, pause availability, or remove old items.</p>
+    </div>
+    <a class="btn btn-primary" href="{{ url_for('items.create') }}">
+      {{ icon("plus") }}
+      <span>List an item</span>
+    </a>
+  </div>
+
+  {% if items %}
+    <div class="stack-list">
+      {% for item in items %}
+        <article class="manage-row">
+          <div class="manage-row__thumb">
+            {% if item.primary_image_url %}
+              <img src="{{ item.primary_image_url }}" alt="{{ item.title }}">
+            {% else %}
+              <div class="item-tile__placeholder">No photo</div>
+            {% endif %}
+          </div>
+
+          <div class="manage-row__main">
+            <div class="manage-row__title-line">
+              <h2 class="manage-row__title">{{ item.title }}</h2>
+              {% if item.status == "active" %}
+                {{ status_badge("Active", "success") }}
+              {% elif item.status == "paused" %}
+                {{ status_badge("Paused", "warning") }}
+              {% endif %}
+              {% if item.mode == "free" %}
+                {{ status_badge("Free", "neutral") }}
+              {% else %}
+                {{ status_badge(item.price_per_day|inr ~ " / day", "info") }}
+              {% endif %}
+            </div>
+            <p class="manage-row__meta tabular">
+              {{ item.category }} · {{ item.condition|replace("_", " ")|capitalize }} · {{ item.area_label }} · {{ item.images|length }} photo{{ "" if item.images|length == 1 else "s" }}
+            </p>
+          </div>
+
+          <div class="manage-row__actions">
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('items.edit', item_id=item.id) }}">
+              {{ icon("pencil") }}
+              <span>Edit</span>
+            </a>
+
+            <form method="post" action="{{ url_for('items.toggle_status', item_id=item.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-secondary btn-sm">
+                {{ "Pause" if item.status == "active" else "Resume" }}
+              </button>
+            </form>
+
+            <form
+              method="post"
+              action="{{ url_for('items.remove', item_id=item.id) }}"
+              data-confirm="Remove '{{ item.title }}'? Borrow history stays preserved."
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-danger btn-sm">
+                {{ icon("trash-2") }}
+                <span>Remove</span>
+              </button>
+            </form>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    {{ empty_state(
+      "You have not listed anything yet",
+      "Share a tool, textbook, gadget, or sports item you do not use every day with neighbours nearby.",
+      "List your first item",
+      url_for("items.create")
+    ) }}
+  {% endif %}
+</section>
+{% endblock %}

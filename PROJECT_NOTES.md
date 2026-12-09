@@ -25,13 +25,15 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 - **Leaflet**: A lightweight open-source JavaScript library for displaying interactive maps using OpenStreetMap tiles.
 - **Coordinates (latitude & longitude)**: Numeric north/south and east/west map positions, rounded here to 2 decimal places (`approx. 1.1 km` grid) so exact home addresses are never stored.
 - **SRI (Subresource Integrity)**: A security hash (`integrity="sha256-..."`) on external CSS/JS CDN links so the browser rejects the file if it was tampered with.
+- **Soft delete**: Marking an item's `status` as `"removed"` instead of deleting the database row so past borrow requests and reviews stay intact.
+- **EXIF metadata**: Hidden camera details (such as GPS location and device model) embedded inside photo files; we strip them by re-saving pixel data cleanly in Pillow.
 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 3 — Profiles
-- **Completed:** Milestones 0–3 (Skeleton, Database models, Accounts, Profiles + Leaflet 1.9.4 map picker; verified in SQLite test DB)
-- **Next milestone:** Milestone 4 — Items and uploads (`routes/items.py`, create/edit/pause/soft-delete, Pillow photo verification, My items)
+- **Current milestone:** Milestone 4 — Items and uploads
+- **Completed:** Milestones 0–4 (Skeleton, Database models, Accounts, Profiles, Items & verified photo uploads; verified in SQLite test DB)
+- **Next milestone:** Milestone 5 — Browse and search (`routes/items.py` browse with SQL bounding box + Haversine distance, pagination, home Recently listed)
 
 ---
 
@@ -161,3 +163,28 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 4: Items and uploads (create, edit, pause, soft delete, verified photo uploads up to 4 per item, My items).
+
+---
+
+## Milestone 4: Items and Uploads
+
+### Technical Decisions
+- **Items Blueprint (`routes/items.py`):** Added `/items/mine`, `/items/new`, `/items/<id>/edit`, `/items/<id>/toggle-status` (active/paused), `/items/<id>/remove` (soft delete), and `/items/<id>/images/<img_id>/delete`. Every edit/delete route enforces ownership or admin role (`HTTP 403` otherwise) and uses CSRF-protected POST forms.
+- **Pillow Image Verification & Metadata Stripping (`utils.py`):** Verified uploads are genuine `jpg`, `jpeg`, `png`, or `webp` files up to 3 MB (`MAX_ITEM_PHOTOS = 4`), applied `ImageOps.exif_transpose()` for upright phone orientation, rebuilt a clean pixel-only image to strip EXIF/GPS metadata, and saved under random UUID filenames.
+- **Shared Map Picker & Form UX:** Reused the Leaflet `1.9.4` location picker from Milestone 3 (pre-filling the user's saved profile neighbourhood/coordinates when creating a new listing), placed existing photo delete forms outside the main edit `<form>` to avoid nested HTML forms, and added `data-confirm` confirmation prompts in `main.js`.
+
+### Files Created or Changed
+- `routes/items.py`: Item validation, ownership checks, upload handling, and CRUD routes.
+- `templates/items/form.html`, `templates/items/mine.html`: Create/edit item form with photo limits and My items dashboard.
+- `templates/_icons.html`, `templates/base.html`, `templates/home.html`: Added `plus`, `pencil`, `trash-2` Lucide icons; added `List an item` and `My items` nav links when signed in; added `List an item` CTA on home.
+- `utils.py`, `app.py`, `static/js/main.js`, `static/css/style.css`, `PROJECT_NOTES.md`: Added `save_verified_image`, `delete_uploaded_file`, registered `items_bp`, confirmation + mode toggle JS, and responsive item management styles.
+
+### Database Tables Added
+- None (uses `items` and `item_images` tables from Milestone 1).
+
+### Verification & Notes
+- `test_m0.py` through `test_m4.py` passed against an isolated SQLite test database (paid price validation, fake `.jpg` rejection, >3 MB rejection, >4 photos rejection, EXIF GPS/camera metadata stripping check, random filenames, pause/resume, soft delete, and HTTP `403` ownership enforcement).
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306`.
+
+### Next Step
+- Milestone 5: Browse and search (keyword, category, free/paid, distance 1/2/5/10/25 km with SQL bounding box + Python Haversine, 12 per page pagination, home Recently listed).

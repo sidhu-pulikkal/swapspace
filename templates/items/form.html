@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import form_field %}
+
+{% block title %}{{ "Edit item" if item else "List an item" }} — SWAPSPACE{% endblock %}
+
+{% block extra_head %}
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+  crossorigin=""
+>
+{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="item-form-heading">
+  <div class="page-header">
+    <h1 id="item-form-heading">{{ "Edit item" if item else "List an item" }}</h1>
+    <p class="page-subtitle">
+      Add honest details, up to {{ max_photos }} photos, and choose an approximate pickup area in Mangaluru.
+    </p>
+  </div>
+
+  {% if item and item.images %}
+    <div class="panel panel--narrow section-gap">
+      <h2 class="section-subheading">Current photos ({{ item.images|length }} of {{ max_photos }})</h2>
+      <div class="photo-manage-grid">
+        {% for img in item.images %}
+          <div class="photo-manage-card">
+            <div class="photo-manage-card__media">
+              <img
+                src="{{ url_for('static', filename='uploads/' ~ img.filename) }}"
+                alt="{{ item.title }} photo {{ loop.index }}"
+              >
+            </div>
+            <form
+              method="post"
+              action="{{ url_for('items.delete_image', item_id=item.id, image_id=img.id) }}"
+              data-confirm="Remove this photo from the listing?"
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-secondary btn-sm btn-block">
+                {{ icon("trash-2") }}
+                <span>Remove photo</span>
+              </button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="panel panel--narrow">
+    <form
+      method="post"
+      action="{{ url_for('items.edit', item_id=item.id) if item else url_for('items.create') }}"
+      enctype="multipart/form-data"
+      novalidate
+    >
+      {{ form.hidden_tag() }}
+
+      {{ form_field(form.title, required=True, placeholder="For example, Bosch cordless drill") }}
+      {{ form_field(
+        form.description,
+        hint="Mention what is included (charger, case, cable) and any care instructions.",
+        required=True,
+        rows=5
+      ) }}
+
+      <div class="form-row-2">
+        {{ form_field(form.category, required=True) }}
+        {{ form_field(form.condition, required=True) }}
+      </div>
+
+      <div class="form-row-2">
+        {{ form_field(form.mode, required=True) }}
+        <div id="price-field-wrapper">
+          {{ form_field(
+            form.price_per_day,
+            hint="Required only when mode is Paid. Example: 150",
+            placeholder="150"
+          ) }}
+        </div>
+      </div>
+
+      {% set remaining_slots = max_photos - (item.images|length if item else 0) %}
+      <div class="form-field{% if photo_errors %} form-field--error{% endif %}">
+        <label class="form-label" for="photos">
+          Add photos ({{ remaining_slots }} slot{{ "" if remaining_slots == 1 else "s" }} available)
+        </label>
+        <input
+          id="photos"
+          name="photos"
+          type="file"
+          class="form-control form-control--file"
+          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+          multiple
+          {% if remaining_slots <= 0 %}disabled{% endif %}
+        >
+        <p class="form-hint">
+          Up to {{ max_photos }} photos total. Accepted: jpg, jpeg, png, webp. Max 3 MB each.
+        </p>
+        {% if photo_errors %}
+          <ul class="form-errors" role="alert">
+            {% for err in photo_errors %}
+              <li>{{ err }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+      {{ form_field(
+        form.area_label,
+        hint="For example: Kottara Chowki, Kavoor, Kadri, Bejai, Lalbagh, or Surathkal.",
+        required=True,
+        placeholder="Kottara Chowki"
+      ) }}
+
+      <div class="map-picker-block">
+        <div class="map-picker-block__header">
+          <span class="form-label">Pick approximate item location</span>
+        </div>
+
+        <div class="area-presets" role="group" aria-label="Quick Mangaluru area presets">
+          {% for preset in area_presets %}
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-area-preset
+              data-preset-label="{{ preset.label }}"
+              data-preset-lat="{{ preset.lat }}"
+              data-preset-lng="{{ preset.lng }}"
+            >
+              {{ icon("map-pin") }}
+              <span>{{ preset.label }}</span>
+            </button>
+          {% endfor %}
+        </div>
+
+        <div
+          id="location-picker-map"
+          class="map-canvas"
+          data-default-lat="{{ default_lat }}"
+          data-default-lng="{{ default_lng }}"
+          data-lat-input="latitude"
+          data-lng-input="longitude"
+          data-area-input="area_label"
+          aria-label="Approximate item location map picker"
+        ></div>
+
+        <p class="map-note">Shown as an approximate area, not an exact address.</p>
+        <p class="map-status" id="map-status-msg" role="status"></p>
+
+        <div class="coord-grid">
+          {{ form_field(form.latitude, required=True, hint="Rounded to 2 decimals.") }}
+          {{ form_field(form.longitude, required=True, hint="Rounded to 2 decimals.") }}
+        </div>
+      </div>
+
+      <div class="form-actions form-actions--row">
+        <button type="submit" class="btn btn-primary">
+          {{ "Save changes" if item else "Publish item" }}
+        </button>
+        <a class="btn btn-secondary" href="{{ url_for('items.my_items') }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+  crossorigin=""
+  defer
+></script>
+{% endblock %}

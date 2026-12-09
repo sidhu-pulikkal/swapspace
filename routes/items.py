@@ -1,0 +1,404 @@
+"""
+Items blueprint for SWAPSPACE (create, edit, pause/resume, soft delete, photos, My items).
+
+Every state-changing route requires a CSRF-protected POST and verifies that the
+current user owns the item or is an admin (returning HTTP 403 otherwise).
+"""
+
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+from flask_wtf import FlaskForm
+from wtforms import SelectField, StringField, TextAreaField
+from wtforms.validators import DataRequired, Length, Optional, ValidationError
+
+from extensions import db
+from models import ITEM_CATEGORIES, Item, ItemImage
+from utils import (
+    MANGALURU_AREA_PRESETS,
+    MANGALURU_DEFAULT_LAT,
+    MANGALURU_DEFAULT_LNG,
+    MAX_ITEM_PHOTOS,
+    delete_uploaded_file,
+    round_coord,
+    save_verified_image,
+)
+
+items_bp = Blueprint("items", __name__, url_prefix="/items")
+
+_CONDITION_CHOICES = [
+    ("like_new", "Like new"),
+    ("good", "Good"),
+    ("fair", "Fair"),
+]
+_MODE_CHOICES = [
+    ("free", "Free"),
+    ("paid", "Paid (per day)"),
+]
+
+
+def _strip_text(value):
+    """Trim leading and trailing spaces from string inputs."""
+    return value.strip() if isinstance(value, str) else value
+
+
+def _check_item_owner_or_admin(item):
+    """Abort with HTTP 403 if current_user is neither the item owner nor an admin."""
+    if item.owner_id != current_user.id and current_user.role != "admin":
+        abort(403)
+
+
+class ItemForm(FlaskForm):
+    """Form for creating and editing an item listing."""
+
+    title = StringField(
+        "Item title",
+        filters=[_strip_text],
+        validators=[
+            DataRequired(message="Enter an item title."),
+            Length(min=3, max=120, message="Title must be between 3 and 120 characters."),
+        ],
+    )
+    description = TextAreaField(
+        "Description",
+        filters=[_strip_text],
+        validators=[
+            DataRequired(message="Describe the item and any borrowing notes."),
+            Length(min=10, max=2000, message="Description must be between 10 and 2000 characters."),
+        ],
+    )
+    category = SelectField(
+        "Category",
+        choices=[(c, c) for c in ITEM_CATEGORIES],
+        validators=[DataRequired(message="Select a category.")],
+    )
+    condition = SelectField(
+        "Condition",
+        choices=_CONDITION_CHOICES,
+        validators=[DataRequired(message="Select the item condition.")],
+    )
+    mode = SelectField(
+        "Borrowing mode",
+        choices=_MODE_CHOICES,
+        validators=[DataRequired(message="Choose free or paid.")],
+    )
+    price_per_day = StringField(
+        "Price per day (₹)",
+        filters=[_strip_text],
+        validators=[Optional()],
+    )
+    area_label = StringField(
+        "Neighbourhood or area",
+        filters=[_strip_text],
+        validators=[
+            DataRequired(message="Enter the neighbourhood name."),
+            Length(min=2, max=120, message="Area label must be between 2 and 120 characters."),
+        ],
+    )
+    latitude = StringField(
+        "Latitude",
+        filters=[_strip_text],
+        validators=[DataRequired(message="Pick an approximate area on the map.")],
+    )
+    longitude = StringField(
+        "Longitude",
+        filters=[_strip_text],
+        validators=[DataRequired(message="Pick an approximate area on the map.")],
+    )
+
+    def validate_title(self, field):
+        if len((field.data or "").strip()) < 3:
+            raise ValidationError("Title must be at least 3 characters.")
+
+    def validate_description(self, field):
+        if len((field.data or "").strip()) < 10:
+            raise ValidationError("Description must be at least 10 characters.")
+
+    def validate_latitude(self, field):
+        try:
+            lat = float(field.data)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("Latitude must be a valid number.") from exc
+        if lat < -90 or lat > 90:
+            raise ValidationError("Latitude must be between -90 and 90.")
+
+    def validate_longitude(self, field):
+        try:
+            lng = float(field.data)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("Longitude must be a valid number.") from exc
+        if lng < -180 or lng > 180:
+            raise ValidationError("Longitude must be between -180 and 180.")
+
+    def validate(self, extra_validators=None):
+        ok = super().validate(extra_validators=extra_validators)
+        if self.mode.data == "paid":
+            raw_price = (self.price_per_day.data or "").strip()
+            if not raw_price:
+                self.price_per_day.errors.append("Enter a daily price when mode is paid.")
+                ok = False
+            else:
+                try:
+                    price = Decimal(raw_price).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                    if price <= 0 or price > Decimal("50000"):
+                        self.price_per_day.errors.append(
+                            "Daily price must be between ₹1 and ₹50,000."
+                        )
+                        ok = False
+                except (InvalidOperation, ValueError):
+                    self.price_per_day.errors.append("Enter a valid numeric daily price.")
+                    ok = False
+        return ok
+
+
+def _parse_price(form):
+    """Return rounded Decimal price when mode is paid, or None when free."""
+    if form.mode.data != "paid":
+        return None
+    return Decimal(form.price_per_day.data.strip()).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+
+
+def _process_uploaded_photos(existing_count):
+    """
+    Validate and save uploaded photos up to MAX_ITEM_PHOTOS total.
+    Returns (saved_filenames, error_messages). Cleans up saved files if any file fails.
+    """
+    raw_files = [
+        f for f in request.files.getlist("photos") if f and (f.filename or "").strip()
+    ]
+    if not raw_files:
+        return [], []
+
+    if existing_count + len(raw_files) > MAX_ITEM_PHOTOS:
+        remaining = max(0, MAX_ITEM_PHOTOS - existing_count)
+        return [], [
+            f"You can attach up to {MAX_ITEM_PHOTOS} photos total ({remaining} slot(s) remaining)."
+        ]
+
+    upload_folder = current_app.config["UPLOAD_FOLDER"]
+    max_bytes = current_app.config.get("MAX_IMAGE_BYTES", 3 * 1024 * 1024)
+    saved_names = []
+    try:
+        for file_storage in raw_files:
+            saved_names.append(
+                save_verified_image(file_storage, upload_folder, max_bytes=max_bytes)
+            )
+    except ValueError as exc:
+        for name in saved_names:
+            delete_uploaded_file(upload_folder, name)
+        return [], [str(exc)]
+
+    return saved_names, []
+
+
+@items_bp.route("/mine")
+@login_required
+def my_items():
+    """Show the logged-in user's active and paused item listings."""
+    user_items = (
+        db.session.execute(
+            db.select(Item)
+            .where(Item.owner_id == current_user.id, Item.status != "removed")
+            .order_by(Item.created_at.desc(), Item.id.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return render_template("items/mine.html", items=user_items)
+
+
+@items_bp.route("/new", methods=["GET", "POST"])
+@login_required
+def create():
+    """Create a new item listing with up to 4 verified photos."""
+    form = ItemForm()
+
+    if request.method == "GET":
+        form.area_label.data = current_user.area_label or ""
+        if current_user.latitude is not None and current_user.longitude is not None:
+            form.latitude.data = f"{current_user.latitude:.2f}"
+            form.longitude.data = f"{current_user.longitude:.2f}"
+
+    photo_errors = []
+    if form.validate_on_submit():
+        saved_filenames, photo_errors = _process_uploaded_photos(existing_count=0)
+        if not photo_errors:
+            item = Item(
+                owner_id=current_user.id,
+                title=form.title.data,
+                description=form.description.data,
+                category=form.category.data,
+                condition=form.condition.data,
+                mode=form.mode.data,
+                price_per_day=_parse_price(form),
+                area_label=form.area_label.data,
+                latitude=round_coord(form.latitude.data),
+                longitude=round_coord(form.longitude.data),
+                status="active",
+            )
+            db.session.add(item)
+            db.session.flush()
+
+            for idx, filename in enumerate(saved_filenames):
+                db.session.add(ItemImage(item_id=item.id, filename=filename, sort_order=idx))
+
+            db.session.commit()
+            flash("Item listed.", "success")
+            return redirect(url_for("items.my_items"))
+
+    status_code = 400 if request.method == "POST" else 200
+    return (
+        render_template(
+            "items/form.html",
+            form=form,
+            item=None,
+            photo_errors=photo_errors,
+            area_presets=MANGALURU_AREA_PRESETS,
+            default_lat=MANGALURU_DEFAULT_LAT,
+            default_lng=MANGALURU_DEFAULT_LNG,
+            max_photos=MAX_ITEM_PHOTOS,
+        ),
+        status_code,
+    )
+
+
+@items_bp.route("/<int:item_id>/edit", methods=["GET", "POST"])
+@login_required
+def edit(item_id):
+    """Edit an existing non-removed item (owner or admin only)."""
+    item = db.session.get(Item, item_id)
+    if item is None:
+        abort(404)
+    _check_item_owner_or_admin(item)
+
+    if item.status == "removed":
+        flash("Removed items cannot be edited.", "warning")
+        return redirect(url_for("items.my_items"))
+
+    form = ItemForm()
+    if request.method == "GET":
+        form.title.data = item.title
+        form.description.data = item.description
+        form.category.data = item.category
+        form.condition.data = item.condition
+        form.mode.data = item.mode
+        form.price_per_day.data = (
+            str(int(item.price_per_day))
+            if item.price_per_day is not None and item.price_per_day == int(item.price_per_day)
+            else (f"{item.price_per_day:.2f}" if item.price_per_day is not None else "")
+        )
+        form.area_label.data = item.area_label
+        form.latitude.data = f"{item.latitude:.2f}"
+        form.longitude.data = f"{item.longitude:.2f}"
+
+    photo_errors = []
+    if form.validate_on_submit():
+        existing_count = len(item.images)
+        saved_filenames, photo_errors = _process_uploaded_photos(existing_count=existing_count)
+        if not photo_errors:
+            item.title = form.title.data
+            item.description = form.description.data
+            item.category = form.category.data
+            item.condition = form.condition.data
+            item.mode = form.mode.data
+            item.price_per_day = _parse_price(form)
+            item.area_label = form.area_label.data
+            item.latitude = round_coord(form.latitude.data)
+            item.longitude = round_coord(form.longitude.data)
+
+            next_order = (
+                max((img.sort_order for img in item.images), default=-1) + 1
+            )
+            for offset, filename in enumerate(saved_filenames):
+                db.session.add(
+                    ItemImage(
+                        item_id=item.id,
+                        filename=filename,
+                        sort_order=next_order + offset,
+                    )
+                )
+
+            db.session.commit()
+            flash("Item updated.", "success")
+            return redirect(url_for("items.my_items"))
+
+    status_code = 400 if request.method == "POST" else 200
+    return (
+        render_template(
+            "items/form.html",
+            form=form,
+            item=item,
+            photo_errors=photo_errors,
+            area_presets=MANGALURU_AREA_PRESETS,
+            default_lat=MANGALURU_DEFAULT_LAT,
+            default_lng=MANGALURU_DEFAULT_LNG,
+            max_photos=MAX_ITEM_PHOTOS,
+        ),
+        status_code,
+    )
+
+
+@items_bp.route("/<int:item_id>/toggle-status", methods=["POST"])
+@login_required
+def toggle_status(item_id):
+    """Pause an active listing or re-activate a paused listing."""
+    item = db.session.get(Item, item_id)
+    if item is None:
+        abort(404)
+    _check_item_owner_or_admin(item)
+
+    if item.status == "removed":
+        flash("Removed items cannot be paused or resumed here.", "warning")
+        return redirect(url_for("items.my_items"))
+
+    if item.status == "active":
+        item.status = "paused"
+        flash("Item paused. It is hidden from browse until you resume it.", "info")
+    else:
+        item.status = "active"
+        flash("Item is active again.", "success")
+
+    db.session.commit()
+    return redirect(url_for("items.my_items"))
+
+
+@items_bp.route("/<int:item_id>/remove", methods=["POST"])
+@login_required
+def remove(item_id):
+    """Soft-delete an item by setting status='removed' (keeps borrow history intact)."""
+    item = db.session.get(Item, item_id)
+    if item is None:
+        abort(404)
+    _check_item_owner_or_admin(item)
+
+    if item.status != "removed":
+        item.status = "removed"
+        db.session.commit()
+        flash("Item removed.", "info")
+
+    return redirect(url_for("items.my_items"))
+
+
+@items_bp.route("/<int:item_id>/images/<int:image_id>/delete", methods=["POST"])
+@login_required
+def delete_image(item_id, image_id):
+    """Remove a single photo from an item listing (owner or admin only)."""
+    item = db.session.get(Item, item_id)
+    if item is None:
+        abort(404)
+    _check_item_owner_or_admin(item)
+
+    image = db.session.get(ItemImage, image_id)
+    if image is None or image.item_id != item.id:
+        abort(404)
+
+    filename = image.filename
+    db.session.delete(image)
+    db.session.commit()
+    delete_uploaded_file(current_app.config["UPLOAD_FOLDER"], filename)
+
+    flash("Photo removed.", "info")
+    return redirect(url_for("items.edit", item_id=item.id))

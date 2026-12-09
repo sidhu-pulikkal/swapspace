@@ -4,12 +4,96 @@ Formatting and shared helper functions for SWAPSPACE templates and routes.
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from io import BytesIO
+import os
+import uuid
+
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 try:
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 except ImportError:  # pragma: no cover - Python 3.11+ includes zoneinfo
     ZoneInfo = None
     ZoneInfoNotFoundError = Exception
+
+
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+_PIL_FORMAT_TO_EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+MAX_ITEM_PHOTOS = 4
+MAX_IMAGE_SIDE_PX = 1600
+
+
+def save_verified_image(file_storage, upload_folder, max_bytes=3 * 1024 * 1024):
+    """
+    Validate an uploaded image using Pillow, strip all metadata by re-saving,
+    and store it under a random filename. Raises ValueError with a plain message
+    if validation fails.
+    """
+    original_name = (file_storage.filename or "").strip()
+    if not original_name:
+        raise ValueError("Empty filename.")
+
+    _, ext = os.path.splitext(original_name.lower())
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        raise ValueError("Only jpg, jpeg, png, and webp images are allowed.")
+
+    raw_bytes = file_storage.read()
+    if not raw_bytes:
+        raise ValueError("Uploaded image file is empty.")
+    if len(raw_bytes) > max_bytes:
+        raise ValueError("Each photo must be 3 MB or smaller.")
+
+    try:
+        with Image.open(BytesIO(raw_bytes)) as probe_img:
+            probe_img.verify()
+        with Image.open(BytesIO(raw_bytes)) as img:
+            img_format = (img.format or "").upper()
+            if img_format not in _PIL_FORMAT_TO_EXT:
+                raise ValueError("Image format must be JPG, PNG, or WEBP.")
+
+            # Apply orientation before stripping EXIF metadata so phone photos stay upright.
+            clean_img = ImageOps.exif_transpose(img)
+            clean_img.thumbnail((MAX_IMAGE_SIDE_PX, MAX_IMAGE_SIDE_PX))
+
+            # Build a fresh pixel-only image so no EXIF, GPS, or text chunks survive.
+            if img_format == "JPEG":
+                if clean_img.mode not in ("RGB", "L"):
+                    clean_img = clean_img.convert("RGB")
+            elif clean_img.mode not in ("RGB", "RGBA", "L", "LA"):
+                clean_img = clean_img.convert("RGBA")
+
+            pixel_clean = Image.new(clean_img.mode, clean_img.size)
+            pixel_clean.putdata(list(clean_img.getdata()))
+
+            os.makedirs(upload_folder, exist_ok=True)
+            out_ext = _PIL_FORMAT_TO_EXT[img_format]
+            filename = f"{uuid.uuid4().hex}.{out_ext}"
+            out_path = os.path.join(upload_folder, filename)
+
+            save_kwargs = {"optimize": True}
+            if img_format == "JPEG":
+                save_kwargs["quality"] = 85
+            elif img_format == "WEBP":
+                save_kwargs["quality"] = 85
+            pixel_clean.save(out_path, format=img_format, **save_kwargs)
+            return filename
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        if isinstance(exc, ValueError):
+            raise
+        raise ValueError("Uploaded file is not a valid JPG, PNG, or WEBP image.") from exc
+
+
+def delete_uploaded_file(upload_folder, filename):
+    """Safely remove an uploaded image file from static/uploads if it exists."""
+    safe_name = os.path.basename(filename or "")
+    if not safe_name:
+        return
+    target_path = os.path.join(upload_folder, safe_name)
+    if os.path.isfile(target_path):
+        try:
+            os.remove(target_path)
+        except OSError:
+            pass
 
 
 # Default Mangaluru map centre and common approximate area presets (rounded to 2 decimals).
