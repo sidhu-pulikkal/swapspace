@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state, status_badge with context %}
+
+{% block title %}Incoming requests — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="incoming-requests-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="incoming-requests-heading">Incoming requests</h1>
+      <p class="page-subtitle">Requests from neighbours who want to borrow your listed items.</p>
+    </div>
+    <div class="sub-tabs" role="navigation" aria-label="Request views">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('borrow.my_requests') }}">My requests</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('borrow.incoming_requests') }}" aria-current="page">
+        Incoming
+      </a>
+    </div>
+  </div>
+
+  {% if requests_list %}
+    <div class="table-wrap">
+      <table class="responsive-table">
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col">Borrower</th>
+            <th scope="col">Dates</th>
+            <th scope="col">Status</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in requests_list %}
+            <tr>
+              <td data-label="Item">
+                <a href="{{ url_for('items.detail', item_id=req.item.id) }}">{{ req.item.title }}</a>
+              </td>
+              <td data-label="Borrower">
+                <a href="{{ url_for('profile.public_profile', user_id=req.borrower.id) }}">{{ req.borrower.name }}</a>
+              </td>
+              <td data-label="Dates" class="tabular">
+                {{ req.start_date|date_ist }} – {{ req.end_date|date_ist }}
+              </td>
+              <td data-label="Status">
+                {% if req.status == "pending" %}
+                  {{ status_badge("Pending", "neutral") }}
+                {% elif req.status == "approved" %}
+                  {{ status_badge("Approved", "info") }}
+                {% elif req.status == "handed_over" %}
+                  {{ status_badge("Handed over", "info") }}
+                {% elif req.status == "returned" %}
+                  {{ status_badge("Returned", "success") }}
+                {% elif req.status == "rejected" %}
+                  {{ status_badge("Rejected", "danger") }}
+                {% elif req.status == "cancelled" %}
+                  {{ status_badge("Cancelled", "neutral") }}
+                {% endif %}
+              </td>
+              <td data-label="Actions">
+                <div class="table-actions">
+                  <a class="btn btn-secondary btn-sm" href="{{ url_for('borrow.request_detail', request_id=req.id) }}">
+                    Open
+                  </a>
+                  {% if req.status == "pending" %}
+                    <form method="post" action="{{ url_for('borrow.approve_request', request_id=req.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+                    </form>
+                    <form
+                      method="post"
+                      action="{{ url_for('borrow.reject_request', request_id=req.id) }}"
+                      data-confirm="Reject this request from {{ req.borrower.name }}?"
+                    >
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state(
+      "No incoming requests yet",
+      "When someone requests to borrow one of your listed items, you can approve or reject it here.",
+      "View my items",
+      url_for("items.my_items")
+    ) }}
+  {% endif %}
+</section>
+{% endblock %}

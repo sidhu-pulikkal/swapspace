@@ -6,9 +6,9 @@
 
 {% block content %}
 <div class="breadcrumb-row">
-  <a class="inline-icon-text" href="{{ url_for('borrow.my_requests') }}">
+  <a class="inline-icon-text" href="{{ url_for('borrow.incoming_requests') if is_owner else url_for('borrow.my_requests') }}">
     {{ icon("arrow-left") }}
-    <span>Back to requests</span>
+    <span>{{ "Back to incoming requests" if is_owner else "Back to my requests" }}</span>
   </a>
 </div>
 
@@ -94,7 +94,79 @@
           <dd>{{ req.message }}</dd>
         </div>
       {% endif %}
+      {% if req.decision_reason %}
+        <div class="detail-kv-row">
+          <dt>Owner note</dt>
+          <dd>{{ req.decision_reason }}</dd>
+        </div>
+      {% endif %}
     </dl>
+
+    <div class="contact-box">
+      <h2 class="section-subheading">Phone contact</h2>
+      {% if show_phones %}
+        <p class="muted-text section-gap-sm">
+          Phone numbers are shown only to the borrower and owner after approval so you can coordinate handover and return.
+        </p>
+        <dl class="detail-kv-list">
+          <div class="detail-kv-row">
+            <dt>Owner phone</dt>
+            <dd class="tabular">{{ req.item.owner.phone or "Not provided" }}</dd>
+          </div>
+          <div class="detail-kv-row">
+            <dt>Borrower phone</dt>
+            <dd class="tabular">{{ req.borrower.phone or "Not provided" }}</dd>
+          </div>
+        </dl>
+      {% else %}
+        <p class="muted-text">
+          Phone numbers stay hidden until the owner approves this request.
+        </p>
+      {% endif %}
+    </div>
+
+    {% if is_owner and req.status == "pending" %}
+      <div class="decision-panel">
+        <h2 class="section-subheading">Owner decision</h2>
+        <div class="decision-forms">
+          <form method="post" action="{{ url_for('borrow.approve_request', request_id=req.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-field">
+              <label class="form-label" for="approve-reason">Optional note for borrower</label>
+              <input
+                id="approve-reason"
+                name="decision_reason"
+                type="text"
+                maxlength="300"
+                class="form-control"
+                placeholder="For example: Pickup near AJIET gate at 5 pm"
+              >
+            </div>
+            <button type="submit" class="btn btn-primary">Approve request</button>
+          </form>
+
+          <form
+            method="post"
+            action="{{ url_for('borrow.reject_request', request_id=req.id) }}"
+            data-confirm="Reject this borrow request?"
+          >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-field">
+              <label class="form-label" for="reject-reason">Optional rejection reason</label>
+              <input
+                id="reject-reason"
+                name="decision_reason"
+                type="text"
+                maxlength="300"
+                class="form-control"
+                placeholder="For example: Needed for my own lab that day"
+              >
+            </div>
+            <button type="submit" class="btn btn-danger">Reject request</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
 
     {% if is_borrower and req.status == "pending" %}
       <div class="form-actions">

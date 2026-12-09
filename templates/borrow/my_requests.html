@@ -10,6 +10,12 @@
       <h1 id="my-requests-heading">My requests</h1>
       <p class="page-subtitle">Items you have asked to borrow from neighbours.</p>
     </div>
+    <div class="sub-tabs" role="navigation" aria-label="Request views">
+      <a class="btn btn-primary btn-sm" href="{{ url_for('borrow.my_requests') }}" aria-current="page">
+        My requests
+      </a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('borrow.incoming_requests') }}">Incoming</a>
+    </div>
   </div>
 
   {% if requests_list %}

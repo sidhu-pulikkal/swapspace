@@ -1497,6 +1497,32 @@ a:hover {
   gap: var(--space-2);
 }
 
+/* Request sub-tabs, contact reveal box, and owner decision forms */
+.sub-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.contact-box,
+.decision-panel {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.decision-forms {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+}
+
+@media (min-width: 768px) {
+  .decision-forms {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 /* Item tile macro (ready for Milestone 5) */
 .item-tile {
   background-color: var(--color-surface);

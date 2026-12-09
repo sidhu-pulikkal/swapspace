@@ -57,7 +57,7 @@
                 class="nav-link{% if request.endpoint == 'items.create' %} nav-link--active{% endif %}"
                 href="{{ url_for('items.create') }}"
                 {% if request.endpoint == 'items.create' %}aria-current="page"{% endif %}
-              >List an item</a>
+              >List item</a>
             </li>
             <li>
               <a
@@ -68,10 +68,10 @@
             </li>
             <li>
               <a
-                class="nav-link{% if request.endpoint in ['borrow.my_requests', 'borrow.request_detail'] %} nav-link--active{% endif %}"
+                class="nav-link{% if request.endpoint in ['borrow.my_requests', 'borrow.incoming_requests', 'borrow.request_detail'] %} nav-link--active{% endif %}"
                 href="{{ url_for('borrow.my_requests') }}"
-                {% if request.endpoint in ['borrow.my_requests', 'borrow.request_detail'] %}aria-current="page"{% endif %}
-              >My requests</a>
+                {% if request.endpoint in ['borrow.my_requests', 'borrow.incoming_requests', 'borrow.request_detail'] %}aria-current="page"{% endif %}
+              >Requests</a>
             </li>
             <li>
               <a

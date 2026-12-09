@@ -37,9 +37,9 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 7 — Borrow requests and notifications
-- **Completed:** Milestones 0–7 (Skeleton, DB, Accounts, Profiles, Items & uploads, Browse, Item detail/report/errors, Borrow requests & notifications; verified in SQLite test DB)
-- **Next milestone:** Milestone 8 — Owner decisions (`Incoming requests`, approve/reject with optional reason, overlap re-check, phone reveal after approval)
+- **Current milestone:** Milestone 8 — Owner decisions
+- **Completed:** Milestones 0–8 (Skeleton, DB, Accounts, Profiles, Items & uploads, Browse, Item detail/report/errors, Borrow requests & notifications, Owner decisions; verified in SQLite test DB)
+- **Next milestone:** Milestone 9 — Handover and return (`handover` / `returned` buttons, timeline timestamps, `Overdue` badge)
 
 ---
 
@@ -267,3 +267,28 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 8: Owner decisions (`Incoming requests`, approve/reject with optional reason, overlap re-check before approval, phone numbers visible only after approval).
+
+---
+
+## Milestone 8: Owner Decisions
+
+### Technical Decisions
+- **Incoming Requests (`routes/borrow.py`, `templates/borrow/incoming.html`):** Added `/borrow/incoming` displaying requests for items owned by `current_user`, with quick `My requests` / `Incoming` sub-tabs on both request pages.
+- **Approve & Reject Routes:** Added CSRF-protected POST `/borrow/requests/<id>/approve` and `/reject` enforcing owner/admin authorisation (`HTTP 403` otherwise), optional `decision_reason` (max 300 chars), and borrower notifications.
+- **Overlap Re-check Before Approval:** `approve_request()` re-runs `_dates_overlap()` (excluding `req.id`) before committing approval so a second overlapping pending request cannot be double-booked.
+- **Phone Number Privacy:** Phone numbers on `templates/borrow/detail.html` remain completely hidden during `pending`, `rejected`, and `cancelled` states, and appear only when `status` is `approved`, `handed_over`, or `returned`, paired with an explanatory note.
+
+### Files Created or Changed
+- `routes/borrow.py`: Added `incoming_requests`, `approve_request`, `reject_request`, and `exclude_request_id` parameter in `_dates_overlap`.
+- `templates/borrow/incoming.html`, `templates/borrow/my_requests.html`, `templates/borrow/detail.html`, `templates/base.html`: Added Incoming requests table, sub-tabs, owner decision forms with reject confirmation, conditional phone reveal, and concise `Requests` / `List item` nav links.
+- `static/css/style.css`, `PROJECT_NOTES.md`: Added `.sub-tabs`, `.contact-box`, `.decision-panel` styles, and Milestone 8 notes.
+
+### Database Tables Added
+- None (uses `borrow_requests`, `users`, and `notifications` from Milestone 1).
+
+### Verification & Notes
+- `test_m0.py` through `test_m8.py` passed against an isolated SQLite test database (non-owner `403` on approve/reject, phone hidden when pending/rejected, phone revealed to both parties after approval, overlap re-check blocking double-approval, and borrower notifications).
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306`.
+
+### Next Step
+- Milestone 9: Handover and return (owner mark handed over and returned buttons, timeline, `Overdue` badge).

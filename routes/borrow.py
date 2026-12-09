@@ -12,7 +12,7 @@ from wtforms import DateField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional
 
 from extensions import db
-from models import BorrowRequest, Item, Notification
+from models import BorrowRequest, Item, Notification, utc_now
 from utils import get_ist_timezone, haversine_km
 
 borrow_bp = Blueprint("borrow", __name__, url_prefix="/borrow")
@@ -27,16 +27,17 @@ def _strip_text(value):
     return value.strip() if isinstance(value, str) else value
 
 
-def _dates_overlap(item_id, start_date, end_date):
+def _dates_overlap(item_id, start_date, end_date, exclude_request_id=None):
     """Return True if [start_date, end_date] overlaps an approved or handed-over booking."""
-    overlap_id = db.session.execute(
-        db.select(BorrowRequest.id).where(
-            BorrowRequest.item_id == item_id,
-            BorrowRequest.status.in_(("approved", "handed_over")),
-            BorrowRequest.start_date <= end_date,
-            BorrowRequest.end_date >= start_date,
-        )
-    ).scalar_one_or_none()
+    stmt = db.select(BorrowRequest.id).where(
+        BorrowRequest.item_id == item_id,
+        BorrowRequest.status.in_(("approved", "handed_over")),
+        BorrowRequest.start_date <= end_date,
+        BorrowRequest.end_date >= start_date,
+    )
+    if exclude_request_id is not None:
+        stmt = stmt.where(BorrowRequest.id != exclude_request_id)
+    overlap_id = db.session.execute(stmt).scalar_one_or_none()
     return overlap_id is not None
 
 
@@ -215,6 +216,24 @@ def my_requests():
     return render_template("borrow/my_requests.html", requests_list=reqs)
 
 
+@borrow_bp.route("/incoming")
+@login_required
+def incoming_requests():
+    """List incoming borrow requests for items owned by the current user."""
+    reqs = (
+        db.session.execute(
+            db.select(BorrowRequest)
+            .join(BorrowRequest.item)
+            .options(selectinload(BorrowRequest.item), selectinload(BorrowRequest.borrower))
+            .where(Item.owner_id == current_user.id)
+            .order_by(BorrowRequest.created_at.desc(), BorrowRequest.id.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return render_template("borrow/incoming.html", requests_list=reqs)
+
+
 @borrow_bp.route("/requests/<int:request_id>")
 @login_required
 def request_detail(request_id):
@@ -236,13 +255,98 @@ def request_detail(request_id):
     if not (is_borrower or is_owner or is_admin):
         abort(403)
 
+    show_phones = req.status in ("approved", "handed_over", "returned")
     return render_template(
         "borrow/detail.html",
         req=req,
         is_borrower=is_borrower,
         is_owner=is_owner,
+        show_phones=show_phones,
         steps=_request_steps(req),
     )
+
+
+def _clean_reason():
+    """Read optional owner decision reason up to 300 characters."""
+    raw = (request.form.get("decision_reason") or "").strip()
+    return raw[:300] if raw else None
+
+
+@borrow_bp.route("/requests/<int:request_id>/approve", methods=["POST"])
+@login_required
+def approve_request(request_id):
+    """Approve a pending request after re-checking date overlaps (owner or admin only)."""
+    req = db.session.execute(
+        db.select(BorrowRequest)
+        .options(selectinload(BorrowRequest.item))
+        .where(BorrowRequest.id == request_id)
+    ).scalar_one_or_none()
+    if req is None:
+        abort(404)
+
+    if req.item.owner_id != current_user.id and current_user.role != "admin":
+        abort(403)
+
+    if req.status != "pending":
+        flash("Only pending requests can be approved.", "warning")
+        return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+    if req.item.status != "active":
+        flash("This item is paused or removed and cannot accept approvals.", "warning")
+        return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+    if _dates_overlap(req.item_id, req.start_date, req.end_date, exclude_request_id=req.id):
+        flash(
+            "Cannot approve: these dates now overlap with another approved booking.",
+            "danger",
+        )
+        return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+    req.status = "approved"
+    req.decision_reason = _clean_reason()
+    req.decided_at = utc_now()
+
+    _create_notification(
+        user_id=req.borrower_id,
+        message=f"Your request for '{req.item.title}' was approved.",
+        link_url=url_for("borrow.request_detail", request_id=req.id),
+    )
+    db.session.commit()
+    flash("Request approved. Phone numbers are now visible to both parties.", "success")
+    return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+
+@borrow_bp.route("/requests/<int:request_id>/reject", methods=["POST"])
+@login_required
+def reject_request(request_id):
+    """Reject a pending request with an optional reason (owner or admin only)."""
+    req = db.session.execute(
+        db.select(BorrowRequest)
+        .options(selectinload(BorrowRequest.item))
+        .where(BorrowRequest.id == request_id)
+    ).scalar_one_or_none()
+    if req is None:
+        abort(404)
+
+    if req.item.owner_id != current_user.id and current_user.role != "admin":
+        abort(403)
+
+    if req.status != "pending":
+        flash("Only pending requests can be rejected.", "warning")
+        return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+    req.status = "rejected"
+    req.decision_reason = _clean_reason()
+    req.decided_at = utc_now()
+
+    _create_notification(
+        user_id=req.borrower_id,
+        message=f"Your request for '{req.item.title}' was rejected.",
+        link_url=url_for("borrow.request_detail", request_id=req.id),
+    )
+    db.session.commit()
+    flash("Request rejected.", "info")
+    return redirect(url_for("borrow.incoming_requests"))
 
 
 @borrow_bp.route("/requests/<int:request_id>/cancel", methods=["POST"])
