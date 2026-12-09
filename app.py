@@ -1,10 +1,16 @@
 """
-Main Flask application factory and local entry point for SWAPSPACE.
+Main Flask application factory and WSGI/Vercel entry point for SWAPSPACE.
 """
 
 import os
-from flask import Flask, render_template
+import threading
+
+from flask import Flask, jsonify, render_template, request
 from flask_login import current_user
+from flask_wtf.csrf import CSRFError
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.pool import NullPool
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from extensions import csrf, db, login_manager
@@ -26,10 +32,27 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
-    # Stop immediately with a helpful message if required .env settings are missing.
+    # Stop immediately with a helpful message if required settings are missing.
     config_class.validate(app.config)
 
-    # Ensure the upload directory exists when running on a writable filesystem.
+    # Configure resilient SQL connection pooling without altering SQLite in-memory tests.
+    db_uri = app.config.get("SQLALCHEMY_DATABASE_URI") or ""
+    if not app.config.get("SQLALCHEMY_ENGINE_OPTIONS") and not db_uri.startswith("sqlite"):
+        if os.environ.get("VERCEL"):
+            app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+                "poolclass": NullPool,
+                "pool_pre_ping": True,
+            }
+        else:
+            app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+                "pool_pre_ping": True,
+                "pool_recycle": 280,
+            }
+
+    # Trust reverse-proxy HTTPS headers when deployed behind Vercel edge routing.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
+    # Ensure the local upload directory exists when running on a writable filesystem.
     if not os.path.isdir(app.config["UPLOAD_FOLDER"]):
         try:
             os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
@@ -60,22 +83,82 @@ def create_app(config_class=Config):
     app.register_blueprint(reviews_bp)
     app.register_blueprint(admin_bp)
 
+    schema_lock = threading.Lock()
+    app.extensions["swapspace_schema_ready"] = False
+
+    @app.before_request
+    def ensure_database_schema():
+        """Create missing database tables once per live worker on first page request."""
+        if app.config.get("TESTING") or app.extensions.get("swapspace_schema_ready"):
+            return None
+        if request.endpoint in ("static", "favicon", "healthz"):
+            return None
+        with schema_lock:
+            if not app.extensions.get("swapspace_schema_ready"):
+                inspector = sa_inspect(db.engine)
+                if not inspector.has_table("users"):
+                    db.create_all()
+                app.extensions["swapspace_schema_ready"] = True
+        return None
+
+    @app.route("/favicon.ico")
+    @app.route("/favicon.png")
+    def favicon():
+        """Serve the app SVG icon directly so browser icon requests never 404."""
+        return app.send_static_file("favicon.svg")
+
+    @app.route("/healthz")
+    def healthz():
+        """Verify application startup and database reachability without leaking secrets."""
+        try:
+            db.session.execute(db.select(1)).scalar_one()
+            return jsonify({"status": "ok", "database": "ok"}), 200
+        except Exception:
+            return jsonify({"status": "degraded", "database": "unavailable"}), 503
+
     @app.context_processor
-    def inject_unread_notifications():
-        """Make unread in-app notification count available in the base navbar."""
+    def inject_shared_template_context():
+        """Make unread in-app notification count and app environment available in templates."""
+        app_env = app.config.get("APP_ENV", "development")
+        unread_count = 0
         if current_user.is_authenticated:
             from models import Notification
 
-            count = db.session.execute(
-                db.select(db.func.count(Notification.id)).where(
-                    Notification.user_id == current_user.id,
-                    Notification.is_read.is_(False),
-                )
-            ).scalar_one()
-            return {"unread_notifications_count": int(count or 0)}
-        return {"unread_notifications_count": 0}
+            try:
+                count = db.session.execute(
+                    db.select(db.func.count(Notification.id)).where(
+                        Notification.user_id == current_user.id,
+                        Notification.is_read.is_(False),
+                    )
+                ).scalar_one()
+                unread_count = int(count or 0)
+            except Exception:
+                unread_count = 0
+        return {
+            "unread_notifications_count": unread_count,
+            "app_env": app_env,
+        }
+
+    @app.after_request
+    def apply_security_and_cache_headers(response):
+        """Attach baseline browser security headers and safe cache directives."""
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=(self)"
+        )
+        if request.path.startswith("/static/") or request.endpoint == "favicon":
+            response.headers.setdefault("Cache-Control", "public, max-age=3600")
+        elif current_user.is_authenticated:
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
 
     # Custom error pages (never expose stack traces).
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(_error):
+        return render_template("errors/400.html"), 400
+
     @app.errorhandler(403)
     def forbidden_error(_error):
         return render_template("errors/403.html"), 403
@@ -83,6 +166,10 @@ def create_app(config_class=Config):
     @app.errorhandler(404)
     def not_found_error(_error):
         return render_template("errors/404.html"), 404
+
+    @app.errorhandler(413)
+    def payload_too_large_error(_error):
+        return render_template("errors/413.html"), 413
 
     @app.errorhandler(500)
     def internal_error(_error):
@@ -95,12 +182,12 @@ def create_app(config_class=Config):
     return app
 
 
-# Top-level Flask instance so WSGI runners (and Vercel) can import app directly.
+# Top-level Flask instance so WSGI runners and Vercel can import app directly.
 app = create_app()
 
 
 if __name__ == "__main__":
-    # Listen on 127.0.0.1 only because SWAPSPACE is a local student testing MVP.
+    # Local development server entry point.
     app.run(
         host="127.0.0.1",
         port=5000,

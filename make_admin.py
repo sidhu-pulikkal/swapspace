@@ -39,7 +39,7 @@ def promote_user(email_input, target_app=None):
             return 0
         except Exception as exc:
             # Never print DATABASE_URL or password secrets.
-            print(f"Could not update user ({type(exc).__name__}). Check MySQL is running.")
+            print(f"Could not update user ({type(exc).__name__}). Check your database connection.")
             return 1
 
 

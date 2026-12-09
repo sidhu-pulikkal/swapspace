@@ -30,7 +30,7 @@
           <div class="photo-manage-card">
             <div class="photo-manage-card__media">
               <img
-                src="{{ url_for('static', filename='uploads/' ~ img.filename) }}"
+                src="{{ img.url }}"
                 alt="{{ item.title }} photo {{ loop.index }}"
               >
             </div>

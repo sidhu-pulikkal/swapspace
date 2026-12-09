@@ -11,12 +11,43 @@ from dotenv import load_dotenv
 # Base directory of the project (D:\studies\swapspace).
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
-# Load environment variables from .env if the file exists.
+# Load environment variables from .env if the file exists (ignored in Git).
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 
+def normalize_database_url(raw_url):
+    """
+    Normalise Postgres or MySQL URLs for SQLAlchemy 2.
+    Converts legacy postgres:// or bare postgresql:// schemes to postgresql+psycopg://
+    while keeping mysql+pymysql:// and sqlite:/// URLs unchanged.
+    """
+    url = (raw_url or "").strip()
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
+
+
+def _resolve_database_url():
+    """
+    Read DATABASE_URL first, then standard Vercel Postgres pool/direct variables.
+    Prefer pooled URLs on Vercel serverless deployments when provided.
+    """
+    env_order = (
+        ("DATABASE_URL_POOLED", "DATABASE_URL", "POSTGRES_URL", "POSTGRES_PRISMA_URL")
+        if os.environ.get("VERCEL")
+        else ("DATABASE_URL", "DATABASE_URL_POOLED", "POSTGRES_URL", "POSTGRES_PRISMA_URL")
+    )
+    for env_name in env_order:
+        candidate = (os.environ.get(env_name) or "").strip()
+        if candidate:
+            return normalize_database_url(candidate)
+    return ""
+
+
 class Config:
-    """Base configuration shared across the local Flask application."""
+    """Base configuration shared across local and production Flask environments."""
 
     APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
 
@@ -25,12 +56,21 @@ class Config:
 
     # Secret settings read from environment variables (never hardcoded here).
     SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
-    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "").strip()
+    SQLALCHEMY_DATABASE_URI = _resolve_database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    # Session cookie security settings.
+    # Optional Vercel Blob storage token for cloud photo uploads.
+    BLOB_READ_WRITE_TOKEN = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
+
+    # Session cookie and CSRF protection settings.
+    # Relax strict HTTPS Referer-header check because reverse proxies and privacy
+    # browsers can strip Referer even when the signed CSRF token and SameSite cookie are valid.
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = (APP_ENV == "production") and (
+        bool(os.environ.get("VERCEL")) or os.environ.get("FORCE_HTTPS_COOKIES") == "1"
+    )
+    WTF_CSRF_SSL_STRICT = False
 
     # Upload limits: 3 MB per image (checked in Milestone 4), 16 MB max per HTTP request.
     UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")

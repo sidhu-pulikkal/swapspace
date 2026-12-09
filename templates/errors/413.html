@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Files too large — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="error-section">
+  <div class="panel panel--narrow">
+    <p class="error-code tabular">Error 413</p>
+    <h1>Upload is too large</h1>
+    <p class="error-copy">
+      The selected photos exceed the 16 MB request limit. Upload up to 4 JPG, PNG, or WEBP photos (max 3 MB each).
+    </p>
+    <a class="btn btn-primary" href="{{ url_for('items.browse') }}">Back to browse</a>
+  </div>
+</section>
+{% endblock %}

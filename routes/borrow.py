@@ -309,7 +309,7 @@ def approve_request(request_id):
     """Approve a pending request after re-checking date overlaps (owner or admin only)."""
     req = db.session.execute(
         db.select(BorrowRequest)
-        .options(selectinload(BorrowRequest.item))
+        .options(selectinload(BorrowRequest.item), selectinload(BorrowRequest.borrower))
         .where(BorrowRequest.id == request_id)
     ).scalar_one_or_none()
     if req is None:
@@ -320,6 +320,10 @@ def approve_request(request_id):
 
     if req.status != "pending":
         flash("Only pending requests can be approved.", "warning")
+        return redirect(url_for("borrow.request_detail", request_id=req.id))
+
+    if req.borrower.is_suspended:
+        flash("Cannot approve: the borrower account is suspended.", "warning")
         return redirect(url_for("borrow.request_detail", request_id=req.id))
 
     if req.item.status != "active":

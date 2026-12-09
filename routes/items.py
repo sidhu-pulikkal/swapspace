@@ -188,15 +188,21 @@ def _process_uploaded_photos(existing_count):
 
     upload_folder = current_app.config["UPLOAD_FOLDER"]
     max_bytes = current_app.config.get("MAX_IMAGE_BYTES", 3 * 1024 * 1024)
+    blob_token = current_app.config.get("BLOB_READ_WRITE_TOKEN", "")
     saved_names = []
     try:
         for file_storage in raw_files:
             saved_names.append(
-                save_verified_image(file_storage, upload_folder, max_bytes=max_bytes)
+                save_verified_image(
+                    file_storage,
+                    upload_folder,
+                    max_bytes=max_bytes,
+                    blob_token=blob_token,
+                )
             )
     except ValueError as exc:
         for name in saved_names:
-            delete_uploaded_file(upload_folder, name)
+            delete_uploaded_file(upload_folder, name, blob_token=blob_token)
         return [], [str(exc)]
 
     return saved_names, []
@@ -676,7 +682,11 @@ def delete_image(item_id, image_id):
     filename = image.filename
     db.session.delete(image)
     db.session.commit()
-    delete_uploaded_file(current_app.config["UPLOAD_FOLDER"], filename)
+    delete_uploaded_file(
+        current_app.config["UPLOAD_FOLDER"],
+        filename,
+        blob_token=current_app.config.get("BLOB_READ_WRITE_TOKEN", ""),
+    )
 
     flash("Photo removed.", "info")
     return redirect(url_for("items.edit", item_id=item.id))

@@ -1,10 +1,10 @@
-# SWAPSPACE — Hyperlocal Peer-to-Peer Borrowing (Local MVP)
+# SWAPSPACE — Hyperlocal Peer-to-Peer Borrowing (Mangaluru)
 
-SWAPSPACE is a working local web application built for student and neighbour peer-to-peer borrowing in Mangaluru. It is a **prototype for local testing only** and is not intended for public deployment.
+SWAPSPACE is a hyperlocal peer-to-peer borrowing web application for students and neighbours in Mangaluru, supporting both local testing (MySQL 8 + local uploads) and cloud production deployment on Vercel (PostgreSQL + Vercel Blob).
 
 ## Tech Stack
-- **Backend:** Python 3.11+, Flask (Blueprints, app factory), Flask-SQLAlchemy, PyMySQL, Flask-Login, Flask-WTF (CSRF), Werkzeug password hashing, Pillow, python-dotenv, email-validator
-- **Database:** MySQL 8
+- **Backend:** Python 3.11+, Flask (Blueprints, app factory), Flask-SQLAlchemy, PyMySQL (MySQL 8), `psycopg` (PostgreSQL), Flask-Login, Flask-WTF (CSRF), Werkzeug password hashing, Pillow, python-dotenv, email-validator, `vercel-blob`
+- **Databases:** MySQL 8 or PostgreSQL (such as Neon / Prisma Postgres)
 - **Frontend:** Jinja2 templates, plain CSS, plain JavaScript, Leaflet `1.9.4` with OpenStreetMap tiles (loaded only on map-picker pages)
 
 ---
@@ -71,6 +71,13 @@ python make_admin.py student@example.com
 python app.py
 ```
 Open `http://127.0.0.1:5000` in your browser. Press `Ctrl+C` in Command Prompt to stop.
+
+---
+
+## Deploying to Vercel (Production)
+1. Provision a PostgreSQL database (for example **Neon** or **Prisma Postgres** via Vercel Dashboard -> **Storage / Marketplace**) connected to your Vercel project, or set `DATABASE_URL` to a reachable MySQL 8 / PostgreSQL URL.
+2. Connect a **Vercel Blob** store (`BLOB_READ_WRITE_TOKEN`) so uploaded item photos persist in cloud storage instead of ephemeral server disk.
+3. Ensure Vercel Environment Variables include `APP_ENV=production`, a 32+ character `SECRET_KEY`, `DATABASE_URL` (or `POSTGRES_URL`), and `BLOB_READ_WRITE_TOKEN`, then redeploy. Tables are created automatically on first request if absent, and `/healthz` reports database status.
 
 ---
 

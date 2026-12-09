@@ -64,14 +64,31 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!form || form.tagName !== "FORM") {
       return;
     }
+    if (form.dataset.submitting === "true") {
+      event.preventDefault();
+      return;
+    }
     var confirmMessage = form.getAttribute("data-confirm");
     if (confirmMessage && !window.confirm(confirmMessage)) {
       event.preventDefault();
       return;
     }
+    form.dataset.submitting = "true";
     var buttons = form.querySelectorAll('button[type="submit"], input[type="submit"]');
-    buttons.forEach(function (btn) {
-      btn.disabled = true;
+    window.setTimeout(function () {
+      buttons.forEach(function (btn) {
+        btn.disabled = true;
+      });
+    }, 0);
+  });
+
+  // Restore submit buttons if a user navigates back via browser history cache.
+  window.addEventListener("pageshow", function () {
+    document.querySelectorAll("form[data-submitting]").forEach(function (form) {
+      delete form.dataset.submitting;
+      form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (btn) {
+        btn.disabled = false;
+      });
     });
   });
 

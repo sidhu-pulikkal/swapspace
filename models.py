@@ -159,9 +159,9 @@ class Item(db.Model):
 
     @property
     def primary_image_url(self):
-        """Return the relative URL path of the first uploaded image, if any."""
+        """Return the display URL of the first uploaded image, if any."""
         if self.images:
-            return f"/static/uploads/{self.images[0].filename}"
+            return self.images[0].url
         return None
 
     def __repr__(self):
@@ -180,11 +180,18 @@ class ItemImage(db.Model):
         nullable=False,
         index=True,
     )
-    filename = db.Column(db.String(255), nullable=False)
+    filename = db.Column(db.String(500), nullable=False)
     sort_order = db.Column(db.Integer, nullable=False, default=0)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
 
     item = db.relationship("Item", back_populates="images")
+
+    @property
+    def url(self):
+        """Return public photo URL (Vercel Blob HTTPS URL or local static path)."""
+        if self.filename.startswith(("http://", "https://")):
+            return self.filename
+        return f"/static/uploads/{self.filename}"
 
     def __repr__(self):
         return f"<ItemImage id={self.id} item_id={self.item_id}>"

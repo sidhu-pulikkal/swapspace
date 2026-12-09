@@ -381,3 +381,18 @@ FLUSH PRIVILEGES;
 - `test_m0.py` through `test_m11.py` passed after all code and CSS fixes against an isolated SQLite test database.
 - Re-verified all fixes in a live Chromium browser across `360px`, `768px`, and `1280px` against the temporary SQLite seeded server (`http://127.0.0.1:5057`): zero horizontal overflow, zero console or local asset errors, verified item tile navigation, Leaflet `1.9.4` OpenStreetMap rendering on `/profile/edit`, trust scores and privacy on `/profile/2`, and admin moderation tables.
 - **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306` in this environment.
+
+---
+
+## Real-World & Cloud Production Readiness
+
+### Technical Decisions
+- **Dual Database Compatibility (`config.py`, `app.py`, `requirements.txt`):** Added `psycopg[binary]` alongside `PyMySQL`, normalised `postgres://` and `postgresql://` URLs to `postgresql+psycopg://`, fell back across `DATABASE_URL_POOLED` / `POSTGRES_URL` / `POSTGRES_PRISMA_URL` when running on Vercel, and configured `NullPool` + `pool_pre_ping=True` on Vercel serverless workers while preserving `pool_recycle=280` for non-SQLite persistent servers.
+- **Vercel Blob Photo Uploads (`utils.py`, `models.py`, `routes/items.py`):** Added `vercel-blob` integration inside `save_verified_image()` and `delete_uploaded_file()`. Whenever `BLOB_READ_WRITE_TOKEN` is present, Pillow-cleaned pixels (EXIF-stripped, max 1600px, max 3 MB) upload directly to Vercel Blob (`items/<uuid>.<ext>`); local runs without the token continue saving under `static/uploads/`. Expanded `ItemImage.filename` to 500 chars and added `ItemImage.url`.
+- **Automatic First-Boot Schema & Health Check (`app.py`, `templates/base.html`, `templates/errors/400.html`, `templates/errors/413.html`):** Added `ProxyFix` for HTTPS behind Vercel edge proxies, `/healthz` DB check route, `/favicon.ico` SVG icon, security headers, conditional hiding of the `"Prototype - test data only"` banner when `APP_ENV == "production"`, styled `errors/400.html` (`CSRFError`) and `errors/413.html` upload limit pages, `WTF_CSRF_SSL_STRICT = False` (preventing false 400s for privacy browsers while preserving strict CSRF token validation), `before_request` automatic `db.create_all()` if tables do not exist yet, and an extra guard blocking approval of borrow requests whose borrower was suspended while pending (`routes/borrow.py`).
+- **Browser Submit Protection (`static/js/main.js`):** Deferred submit-button disabling slightly with `data-submitting` locking and restored disabled buttons on `pageshow` so back navigation never leaves forms stuck.
+
+### Files Created or Changed
+- `static/favicon.svg`, `templates/errors/400.html`, `templates/errors/413.html`: Added crisp SVG icon and styled 400/413 error pages.
+- `config.py`, `app.py`, `models.py`, `utils.py`, `requirements.txt`, `routes/items.py`, `routes/borrow.py`: Added Postgres support, Vercel Blob photo storage, `ProxyFix`, `/healthz`, auto-schema init, security headers, and suspended-borrower guard.
+- `templates/base.html`, `templates/items/detail.html`, `templates/items/form.html`, `static/js/main.js`, `.env.example`, `init_db.py`, `make_admin.py`, `README.md`, `PROJECT_NOTES.md`: Wired `img.url`, production banner toggle, resilient JS form submission, and Vercel deployment docs.

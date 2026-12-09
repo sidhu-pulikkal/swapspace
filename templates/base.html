@@ -6,15 +6,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}SWAPSPACE{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
 
-  <div class="prototype-banner" role="note">
-    Prototype - test data only
-  </div>
+  {% if app_env != "production" %}
+    <div class="prototype-banner" role="note">
+      Prototype - test data only
+    </div>
+  {% endif %}
 
   <header class="site-header">
     <div class="container header-inner">
@@ -141,9 +144,13 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <p class="footer-text">
-        <strong>SWAPSPACE</strong> — Local student and neighbour borrowing prototype in Mangaluru.
+        <strong>SWAPSPACE</strong> — Hyperlocal peer-to-peer borrowing in Mangaluru.
       </p>
-      <p class="footer-meta">Prototype - test data only. Runs locally on 127.0.0.1.</p>
+      {% if app_env == "production" %}
+        <p class="footer-meta">Arrange item handovers safely in familiar campus or public spaces.</p>
+      {% else %}
+        <p class="footer-meta">Prototype - test data only. Runs locally on 127.0.0.1.</p>
+      {% endif %}
     </div>
   </footer>
 

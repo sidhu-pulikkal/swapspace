@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Session check failed — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="error-section">
+  <div class="panel panel--narrow">
+    <p class="error-code tabular">Error 400</p>
+    <h1>Please try submitting again</h1>
+    <p class="error-copy">
+      Your form session expired or could not be verified. Go back, reload the page, and submit again.
+    </p>
+    <a class="btn btn-primary" href="{{ url_for('main.home') }}">Go to home page</a>
+  </div>
+</section>
+{% endblock %}

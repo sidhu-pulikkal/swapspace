@@ -25,7 +25,7 @@
         <div class="detail-gallery__primary">
           <img
             id="detail-main-photo"
-            src="{{ url_for('static', filename='uploads/' ~ item.images[0].filename) }}"
+            src="{{ item.images[0].url }}"
             alt="{{ item.title }}"
             data-photo-fallback
           >
@@ -38,11 +38,11 @@
                 type="button"
                 class="detail-thumb{% if loop.first %} is-selected{% endif %}"
                 data-gallery-thumb
-                data-full-src="{{ url_for('static', filename='uploads/' ~ img.filename) }}"
+                data-full-src="{{ img.url }}"
                 aria-label="View photo {{ loop.index }}"
               >
                 <img
-                  src="{{ url_for('static', filename='uploads/' ~ img.filename) }}"
+                  src="{{ img.url }}"
                   alt="{{ item.title }} thumbnail {{ loop.index }}"
                 >
               </button>

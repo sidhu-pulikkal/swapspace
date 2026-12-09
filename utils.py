@@ -20,15 +20,26 @@ except ImportError:  # pragma: no cover - Python 3.11+ includes zoneinfo
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 _PIL_FORMAT_TO_EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+_PIL_FORMAT_TO_MIME = {
+    "JPEG": "image/jpeg",
+    "PNG": "image/png",
+    "WEBP": "image/webp",
+}
 MAX_ITEM_PHOTOS = 4
 MAX_IMAGE_SIDE_PX = 1600
 
 
-def save_verified_image(file_storage, upload_folder, max_bytes=3 * 1024 * 1024):
+def save_verified_image(
+    file_storage,
+    upload_folder,
+    max_bytes=3 * 1024 * 1024,
+    blob_token=None,
+):
     """
     Validate an uploaded image using Pillow, strip all metadata by re-saving,
-    and store it under a random filename. Raises ValueError with a plain message
-    if validation fails.
+    and store it either in Vercel Blob (when BLOB_READ_WRITE_TOKEN is active)
+    or in local static/uploads/ under a random filename.
+    Raises ValueError with a plain message if validation fails.
     """
     original_name = (file_storage.filename or "").strip()
     if not original_name:
@@ -66,27 +77,72 @@ def save_verified_image(file_storage, upload_folder, max_bytes=3 * 1024 * 1024):
             pixel_clean = Image.new(clean_img.mode, clean_img.size)
             pixel_clean.putdata(list(clean_img.getdata()))
 
-            os.makedirs(upload_folder, exist_ok=True)
             out_ext = _PIL_FORMAT_TO_EXT[img_format]
             filename = f"{uuid.uuid4().hex}.{out_ext}"
-            out_path = os.path.join(upload_folder, filename)
+            out_buf = BytesIO()
 
             save_kwargs = {"optimize": True}
-            if img_format == "JPEG":
+            if img_format in ("JPEG", "WEBP"):
                 save_kwargs["quality"] = 85
-            elif img_format == "WEBP":
-                save_kwargs["quality"] = 85
-            pixel_clean.save(out_path, format=img_format, **save_kwargs)
-            return filename
+            pixel_clean.save(out_buf, format=img_format, **save_kwargs)
+            cleaned_bytes = out_buf.getvalue()
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         if isinstance(exc, ValueError):
             raise
         raise ValueError("Uploaded file is not a valid JPG, PNG, or WEBP image.") from exc
 
+    active_token = (
+        blob_token if blob_token is not None else os.environ.get("BLOB_READ_WRITE_TOKEN", "")
+    ).strip()
+    if active_token:
+        try:
+            from vercel.blob import sync as vercel_blob_sync
 
-def delete_uploaded_file(upload_folder, filename):
-    """Safely remove an uploaded image file from static/uploads if it exists."""
-    safe_name = os.path.basename(filename or "")
+            # Ensure Vercel Blob client picks up configured token if set only on Flask config.
+            if not os.environ.get("BLOB_READ_WRITE_TOKEN"):
+                os.environ["BLOB_READ_WRITE_TOKEN"] = active_token
+            uploaded = vercel_blob_sync.put_blob(
+                f"items/{filename}",
+                cleaned_bytes,
+                access="public",
+                content_length=len(cleaned_bytes),
+                content_type=_PIL_FORMAT_TO_MIME[img_format],
+                add_random_suffix=False,
+            )
+            return uploaded.url
+        except Exception as exc:
+            raise ValueError("Could not store uploaded photo in cloud storage. Please try again.") from exc
+
+    try:
+        os.makedirs(upload_folder, exist_ok=True)
+        out_path = os.path.join(upload_folder, filename)
+        with open(out_path, "wb") as fh:
+            fh.write(cleaned_bytes)
+        return filename
+    except OSError as exc:
+        raise ValueError("Could not save uploaded photo on server storage.") from exc
+
+
+def delete_uploaded_file(upload_folder, filename, blob_token=None):
+    """Safely remove an uploaded image from Vercel Blob or local static/uploads."""
+    if not filename:
+        return
+    if filename.startswith(("http://", "https://")):
+        active_token = (
+            blob_token if blob_token is not None else os.environ.get("BLOB_READ_WRITE_TOKEN", "")
+        ).strip()
+        if active_token:
+            try:
+                from vercel.blob import sync as vercel_blob_sync
+
+                if not os.environ.get("BLOB_READ_WRITE_TOKEN"):
+                    os.environ["BLOB_READ_WRITE_TOKEN"] = active_token
+                vercel_blob_sync.delete_blob(filename)
+            except Exception:
+                pass
+        return
+
+    safe_name = os.path.basename(filename)
     if not safe_name:
         return
     target_path = os.path.join(upload_folder, safe_name)
