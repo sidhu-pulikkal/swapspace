@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import empty_state, item_tile, pagination with context %}
+
+{% block title %}Browse nearby items — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="browse-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="browse-heading">Browse nearby items</h1>
+      <p class="page-subtitle">
+        {% if ref_label %}
+          Showing distances approx. from {{ ref_label }}.
+        {% else %}
+          Active listings from students and neighbours in Mangaluru.
+        {% endif %}
+      </p>
+    </div>
+    <button
+      type="button"
+      class="btn btn-secondary filter-toggle"
+      id="filter-toggle"
+      aria-expanded="{{ 'true' if has_active_filters else 'false' }}"
+      aria-controls="browse-filters"
+    >
+      {{ icon("search") }}
+      <span>Filters{% if has_active_filters %} ({{ filter_args|length }}){% endif %}</span>
+    </button>
+  </div>
+
+  <div class="filter-drawer{% if has_active_filters %} is-open{% endif %}" id="browse-filters">
+    <form class="filter-bar" method="get" action="{{ url_for('items.browse') }}">
+      <div class="filter-bar__field filter-bar__field--search">
+        <label class="form-label" for="filter-q">Keyword</label>
+        <input
+          id="filter-q"
+          name="q"
+          type="search"
+          class="form-control"
+          value="{{ q }}"
+          placeholder="Drill, calculator, tripod..."
+        >
+      </div>
+
+      <div class="filter-bar__field">
+        <label class="form-label" for="filter-category">Category</label>
+        <select id="filter-category" name="category" class="form-control">
+          <option value="">All categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-bar__field">
+        <label class="form-label" for="filter-mode">Mode</label>
+        <select id="filter-mode" name="mode" class="form-control">
+          <option value="">Free &amp; paid</option>
+          <option value="free" {% if selected_mode == 'free' %}selected{% endif %}>Free only</option>
+          <option value="paid" {% if selected_mode == 'paid' %}selected{% endif %}>Paid only</option>
+        </select>
+      </div>
+
+      <div class="filter-bar__field">
+        <label class="form-label" for="filter-near">Near area</label>
+        <select id="filter-near" name="near" class="form-control">
+          <option value="">
+            {% if current_user.is_authenticated and current_user.latitude is not none %}
+              My profile area
+            {% else %}
+              Any area
+            {% endif %}
+          </option>
+          {% for preset in area_presets %}
+            <option value="{{ preset.label }}" {% if selected_near == preset.label %}selected{% endif %}>
+              {{ preset.label }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-bar__field">
+        <label class="form-label" for="filter-distance">Distance</label>
+        <select id="filter-distance" name="distance" class="form-control">
+          <option value="">Any distance</option>
+          {% for km in distances %}
+            <option value="{{ km }}" {% if selected_distance == km %}selected{% endif %}>Within {{ km }} km</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="filter-bar__actions">
+        <button type="submit" class="btn btn-primary">Apply</button>
+        {% if has_active_filters %}
+          <a class="btn btn-secondary" href="{{ url_for('items.browse') }}">Clear</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  {% if distance_notice %}
+    <div class="flash flash--info section-gap" role="status">
+      <p class="flash__text">{{ distance_notice }}</p>
+    </div>
+  {% endif %}
+
+  {% if page_obj.items %}
+    <p class="results-count tabular">
+      Showing {{ page_obj.items|length }} of {{ page_obj.total }} item{{ "" if page_obj.total == 1 else "s" }}
+    </p>
+    <div class="items-grid">
+      {% for item, dist in page_obj.items %}
+        {{ item_tile(item, distance_km=dist) }}
+      {% endfor %}
+    </div>
+    {{ pagination(page_obj, "items.browse", extra_args=filter_args) }}
+  {% else %}
+    {{ empty_state(
+      "No matching items found",
+      "Try clearing one of your filters, widening your distance, or listing an item yourself.",
+      "Clear filters",
+      url_for("items.browse"),
+      "List an item",
+      url_for("items.create")
+    ) }}
+  {% endif %}
+</section>
+{% endblock %}

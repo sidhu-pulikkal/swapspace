@@ -27,13 +27,16 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 - **SRI (Subresource Integrity)**: A security hash (`integrity="sha256-..."`) on external CSS/JS CDN links so the browser rejects the file if it was tampered with.
 - **Soft delete**: Marking an item's `status` as `"removed"` instead of deleting the database row so past borrow requests and reviews stay intact.
 - **EXIF metadata**: Hidden camera details (such as GPS location and device model) embedded inside photo files; we strip them by re-saving pixel data cleanly in Pillow.
+- **Haversine formula**: A trigonometry equation that computes the approximate surface distance in kilometres between two rounded latitude/longitude points.
+- **Bounding box**: A fast rectangle (`min/max` latitude and longitude) check in SQL that narrows nearby items before Python calculates exact Haversine distances.
+- **Pagination**: Splitting long lists of results into pages (`12` items per page on Browse) so pages load quickly.
 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 4 — Items and uploads
-- **Completed:** Milestones 0–4 (Skeleton, Database models, Accounts, Profiles, Items & verified photo uploads; verified in SQLite test DB)
-- **Next milestone:** Milestone 5 — Browse and search (`routes/items.py` browse with SQL bounding box + Haversine distance, pagination, home Recently listed)
+- **Current milestone:** Milestone 5 — Browse and search
+- **Completed:** Milestones 0–5 (Skeleton, Database models, Accounts, Profiles, Items & uploads, Browse & search; verified in SQLite test DB)
+- **Next milestone:** Milestone 6 — Item detail, report button, and custom 403/404/500 error pages
 
 ---
 
@@ -188,3 +191,28 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 5: Browse and search (keyword, category, free/paid, distance 1/2/5/10/25 km with SQL bounding box + Python Haversine, 12 per page pagination, home Recently listed).
+
+---
+
+## Milestone 5: Browse and Search
+
+### Technical Decisions
+- **Browse Route (`routes/items.py`):** Added `/items/browse` filtering strictly on `Item.status == "active"` and non-suspended owners. Supports keyword (`q`, escaping SQL `LIKE` wildcards), `category`, `mode` (`free`/`paid`), `near` area preset (or logged-in profile location), and `distance` (`1`, `2`, `5`, `10`, `25 km`).
+- **Two-Stage Distance Search (`utils.py`):** First narrows candidates with a SQL latitude/longitude `bounding_box()` query (including a `0.02°` cushion for 2-decimal coordinate rounding), then computes exact `haversine_km()` distances in Python and formats only `"approx. X.X km"`—never exposing exact coordinates. Paginates at 12 items per page (`paginate_list`).
+- **Home "Recently listed" (`routes/main.py`, `templates/home.html`):** Queries up to 6 recent active items from the database and displays real `item_tile` cards or an honest empty state, with primary CTA `"Browse nearby items"` and secondary `"List an item"`.
+- **Responsive Filters & Macro Context:** Built a single-row desktop filter bar (`3x2` at tablet `768px`, collapsible `"Filters"` drawer on mobile `< 768px`) in `templates/items/browse.html`, and imported macros `with context` in `home.html` and `browse.html` so Jinja macros always resolve `current_app` cleanly.
+
+### Files Created or Changed
+- `routes/items.py`, `routes/main.py`, `utils.py`: Added `/items/browse`, Haversine/bounding-box/pagination helpers, and real home `recent_items` query.
+- `templates/items/browse.html`, `templates/home.html`, `templates/base.html`, `templates/_icons.html`, `templates/_macros.html`: Added Browse page, `Browse` navbar link, `search` icon, `with context` macro imports, and home Recently listed section.
+- `static/js/main.js`, `static/css/style.css`, `PROJECT_NOTES.md`: Added mobile filter toggle, responsive items grid (`4:3` image crops), and Milestone 5 documentation.
+
+### Database Tables Added
+- None (queries `items`, `item_images`, and `users` from Milestone 1).
+
+### Verification & Notes
+- `test_m0.py` through `test_m5.py` verified against an isolated SQLite test database (pagination 12 per page, paused/removed/suspended exclusion, SQL wildcard escaping, bounding box + Haversine filtering, `approx. X.X km` display without exact coordinates, and real Home Recently listed rendering).
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306`.
+
+### Next Step
+- Milestone 6: Item detail page, report button, and custom `403`, `404`, and `500` error pages.

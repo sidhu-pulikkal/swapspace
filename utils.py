@@ -5,6 +5,7 @@ Formatting and shared helper functions for SWAPSPACE templates and routes.
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from io import BytesIO
+import math
 import os
 import uuid
 
@@ -213,3 +214,68 @@ def format_distance_km(distance_km):
     if distance_km is None:
         return ""
     return f"approx. {float(distance_km):.1f} km"
+
+
+def haversine_km(lat1, lng1, lat2, lng2):
+    """
+    Calculate great-circle distance in kilometres between two points using the
+    Haversine formula.
+    """
+    radius_earth_km = 6371.0
+    phi1 = math.radians(float(lat1))
+    phi2 = math.radians(float(lat2))
+    d_phi = math.radians(float(lat2) - float(lat1))
+    d_lambda = math.radians(float(lng2) - float(lng1))
+
+    a = (
+        math.sin(d_phi / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * (math.sin(d_lambda / 2) ** 2)
+    )
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+    return radius_earth_km * c
+
+
+def bounding_box(lat, lng, radius_km):
+    """
+    Compute a SQL-friendly latitude/longitude bounding box around (lat, lng)
+    with a small 0.02-degree cushion to account for 2-decimal coordinate rounding.
+    """
+    lat_f = float(lat)
+    lng_f = float(lng)
+    radius_f = float(radius_km)
+
+    lat_delta = (radius_f / 111.045) + 0.02
+    cos_lat = max(0.01, math.cos(math.radians(lat_f)))
+    lng_delta = (radius_f / (111.321 * cos_lat)) + 0.02
+
+    return (
+        Decimal(str(round(lat_f - lat_delta, 4))),
+        Decimal(str(round(lat_f + lat_delta, 4))),
+        Decimal(str(round(lng_f - lng_delta, 4))),
+        Decimal(str(round(lng_f + lng_delta, 4))),
+    )
+
+
+class SimplePagination:
+    """Lightweight pagination object compatible with templates/_macros.html."""
+
+    def __init__(self, items, page, per_page, total):
+        self.items = items
+        self.page = page
+        self.per_page = per_page
+        self.total = total
+        self.pages = max(1, math.ceil(total / per_page)) if total else 0
+        self.has_prev = page > 1
+        self.has_next = page < self.pages
+        self.prev_num = page - 1 if self.has_prev else None
+        self.next_num = page + 1 if self.has_next else None
+
+
+def paginate_list(records, page, per_page=12):
+    """Slice an in-memory sequence cleanly into a SimplePagination object."""
+    total = len(records)
+    total_pages = max(1, math.ceil(total / per_page)) if total else 1
+    safe_page = max(1, min(page, total_pages))
+    start = (safe_page - 1) * per_page
+    end = start + per_page
+    return SimplePagination(records[start:end], safe_page, per_page, total)

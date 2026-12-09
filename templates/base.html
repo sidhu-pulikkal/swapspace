@@ -44,6 +44,13 @@
               {% if request.endpoint == 'main.home' %}aria-current="page"{% endif %}
             >Home</a>
           </li>
+          <li>
+            <a
+              class="nav-link{% if request.endpoint == 'items.browse' %} nav-link--active{% endif %}"
+              href="{{ url_for('items.browse') }}"
+              {% if request.endpoint == 'items.browse' %}aria-current="page"{% endif %}
+            >Browse</a>
+          </li>
           {% if current_user.is_authenticated %}
             <li>
               <a

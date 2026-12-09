@@ -10,17 +10,21 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
+from sqlalchemy.orm import selectinload
 from wtforms import SelectField, StringField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional, ValidationError
 
 from extensions import db
-from models import ITEM_CATEGORIES, Item, ItemImage
+from models import ITEM_CATEGORIES, Item, ItemImage, User
 from utils import (
     MANGALURU_AREA_PRESETS,
     MANGALURU_DEFAULT_LAT,
     MANGALURU_DEFAULT_LNG,
     MAX_ITEM_PHOTOS,
+    bounding_box,
     delete_uploaded_file,
+    haversine_km,
+    paginate_list,
     round_coord,
     save_verified_image,
 )
@@ -192,6 +196,143 @@ def _process_uploaded_photos(existing_count):
         return [], [str(exc)]
 
     return saved_names, []
+
+
+_ALLOWED_DISTANCES = (1, 2, 5, 10, 25)
+_PRESET_COORDS_BY_LABEL = {
+    p["label"]: (float(p["lat"]), float(p["lng"])) for p in MANGALURU_AREA_PRESETS
+}
+
+
+def _escape_like(text):
+    """Escape SQL LIKE wildcard characters so user searches match literally."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+@items_bp.route("/browse")
+def browse():
+    """Browse active nearby items with keyword, category, mode, and distance filters."""
+    q = (request.args.get("q") or "").strip()
+    category = (request.args.get("category") or "").strip()
+    if category not in ITEM_CATEGORIES:
+        category = ""
+
+    mode = (request.args.get("mode") or "").strip()
+    if mode not in ("free", "paid"):
+        mode = ""
+
+    near = (request.args.get("near") or "").strip()
+    if near not in _PRESET_COORDS_BY_LABEL:
+        near = ""
+
+    raw_dist = (request.args.get("distance") or "").strip()
+    distance_km = None
+    if raw_dist.isdigit() and int(raw_dist) in _ALLOWED_DISTANCES:
+        distance_km = int(raw_dist)
+
+    page = request.args.get("page", 1, type=int) or 1
+    if page < 1:
+        page = 1
+
+    # Determine reference coordinates for distance display/filtering.
+    ref_lat = None
+    ref_lng = None
+    ref_label = None
+    if near:
+        ref_lat, ref_lng = _PRESET_COORDS_BY_LABEL[near]
+        ref_label = near
+    elif (
+        current_user.is_authenticated
+        and current_user.latitude is not None
+        and current_user.longitude is not None
+    ):
+        ref_lat = float(current_user.latitude)
+        ref_lng = float(current_user.longitude)
+        ref_label = current_user.area_label or "your profile area"
+
+    distance_notice = ""
+    if distance_km is not None and (ref_lat is None or ref_lng is None):
+        distance_notice = (
+            "Choose a Mangaluru area under 'Near area' (or save your location in your profile) "
+            "to filter by distance."
+        )
+
+    stmt = (
+        db.select(Item)
+        .join(Item.owner)
+        .options(selectinload(Item.images))
+        .where(Item.status == "active", User.is_suspended.is_(False))
+    )
+
+    if q:
+        pattern = f"%{_escape_like(q)}%"
+        stmt = stmt.where(
+            db.or_(
+                Item.title.ilike(pattern, escape="\\"),
+                Item.description.ilike(pattern, escape="\\"),
+                Item.area_label.ilike(pattern, escape="\\"),
+            )
+        )
+    if category:
+        stmt = stmt.where(Item.category == category)
+    if mode:
+        stmt = stmt.where(Item.mode == mode)
+
+    # Apply SQL bounding box first when both distance filter and reference location exist.
+    if distance_km is not None and ref_lat is not None and ref_lng is not None:
+        min_lat, max_lat, min_lng, max_lng = bounding_box(ref_lat, ref_lng, distance_km)
+        stmt = stmt.where(
+            Item.latitude >= min_lat,
+            Item.latitude <= max_lat,
+            Item.longitude >= min_lng,
+            Item.longitude <= max_lng,
+        )
+
+    stmt = stmt.order_by(Item.created_at.desc(), Item.id.desc())
+    candidates = db.session.execute(stmt).scalars().all()
+
+    results = []
+    for item in candidates:
+        item_dist = None
+        if ref_lat is not None and ref_lng is not None:
+            item_dist = haversine_km(ref_lat, ref_lng, item.latitude, item.longitude)
+            if distance_km is not None and item_dist > distance_km:
+                continue
+        results.append((item, item_dist))
+
+    if distance_km is not None and ref_lat is not None and ref_lng is not None:
+        results.sort(key=lambda pair: (pair[1], -pair[0].id))
+
+    page_obj = paginate_list(results, page=page, per_page=12)
+
+    filter_args = {}
+    if q:
+        filter_args["q"] = q
+    if category:
+        filter_args["category"] = category
+    if mode:
+        filter_args["mode"] = mode
+    if distance_km is not None:
+        filter_args["distance"] = distance_km
+    if near:
+        filter_args["near"] = near
+
+    return render_template(
+        "items/browse.html",
+        page_obj=page_obj,
+        categories=ITEM_CATEGORIES,
+        distances=_ALLOWED_DISTANCES,
+        area_presets=MANGALURU_AREA_PRESETS,
+        q=q,
+        selected_category=category,
+        selected_mode=mode,
+        selected_distance=distance_km,
+        selected_near=near,
+        ref_label=ref_label,
+        distance_notice=distance_notice,
+        filter_args=filter_args,
+        has_active_filters=bool(filter_args),
+    )
 
 
 @items_bp.route("/mine")

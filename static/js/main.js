@@ -87,6 +87,16 @@ document.addEventListener("DOMContentLoaded", function () {
     modeSelect.addEventListener("change", syncModeField);
   }
 
+  // Collapsible filter drawer on mobile for Browse page.
+  var filterToggle = document.getElementById("filter-toggle");
+  var filterDrawer = document.getElementById("browse-filters");
+  if (filterToggle && filterDrawer) {
+    filterToggle.addEventListener("click", function () {
+      var isOpen = filterDrawer.classList.toggle("is-open");
+      filterToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    });
+  }
+
   // 4. Shared Leaflet approximate-area map picker (runs only on pages with #location-picker-map).
   var mapEl = document.getElementById("location-picker-map");
   if (mapEl) {
