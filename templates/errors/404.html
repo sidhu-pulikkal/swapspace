@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="error-section">
+  <div class="panel panel--narrow">
+    <p class="error-code tabular">Error 404</p>
+    <h1>Page not found</h1>
+    <p class="error-copy">
+      The page or item you asked for does not exist or is no longer available.
+    </p>
+    <a class="btn btn-primary" href="{{ url_for('main.home') }}">Go to home page</a>
+  </div>
+</section>
+{% endblock %}

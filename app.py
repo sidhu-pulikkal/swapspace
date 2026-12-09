@@ -3,7 +3,7 @@ Main Flask application factory and local entry point for SWAPSPACE.
 """
 
 import os
-from flask import Flask
+from flask import Flask, render_template
 
 from config import Config
 from extensions import csrf, db, login_manager
@@ -52,6 +52,23 @@ def create_app(config_class=Config):
     app.register_blueprint(auth_bp)
     app.register_blueprint(profile_bp)
     app.register_blueprint(items_bp)
+
+    # Custom error pages (never expose stack traces).
+    @app.errorhandler(403)
+    def forbidden_error(_error):
+        return render_template("errors/403.html"), 403
+
+    @app.errorhandler(404)
+    def not_found_error(_error):
+        return render_template("errors/404.html"), 404
+
+    @app.errorhandler(500)
+    def internal_error(_error):
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        return render_template("errors/500.html"), 500
 
     return app
 

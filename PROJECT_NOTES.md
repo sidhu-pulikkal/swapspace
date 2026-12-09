@@ -30,13 +30,14 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 - **Haversine formula**: A trigonometry equation that computes the approximate surface distance in kilometres between two rounded latitude/longitude points.
 - **Bounding box**: A fast rectangle (`min/max` latitude and longitude) check in SQL that narrows nearby items before Python calculates exact Haversine distances.
 - **Pagination**: Splitting long lists of results into pages (`12` items per page on Browse) so pages load quickly.
+- **Error handler (`403`, `404`, `500`)**: Custom Flask pages shown when access is denied (`403`), a page is missing (`404`), or a server crash occurs (`500`), hiding technical tracebacks from users.
 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 5 — Browse and search
-- **Completed:** Milestones 0–5 (Skeleton, Database models, Accounts, Profiles, Items & uploads, Browse & search; verified in SQLite test DB)
-- **Next milestone:** Milestone 6 — Item detail, report button, and custom 403/404/500 error pages
+- **Current milestone:** Milestone 6 — Item detail, report, and custom error pages
+- **Completed:** Milestones 0–6 (Skeleton, Database models, Accounts, Profiles, Items & uploads, Browse & search, Item detail/report/errors; verified in SQLite test DB)
+- **Next milestone:** Milestone 7 — Borrow requests and notifications (`routes/borrow.py`, date validation, cancel, My requests, notifications page and navbar unread count)
 
 ---
 
@@ -216,3 +217,27 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 6: Item detail page, report button, and custom `403`, `404`, and `500` error pages.
+
+---
+
+## Milestone 6: Item Detail, Report, and Error Pages
+
+### Technical Decisions
+- **Item Detail (`routes/items.py`, `templates/items/detail.html`):** Added `/items/<id>` displaying photo gallery (up to 4 photos with thumbnail switcher and broken-image fallback message), price/condition, `area_label` and `approx.` distance (when signed-in user has profile coordinates), owner link + trust label, description, readable upcoming unavailable booking dates (`approved` / `handed_over`), quiet `"Report this item"` secondary link, and a desktop sidebar panel (plus a mobile `"Request this item"` jump button). Hides paused/removed/suspended listings from non-owners (`404`).
+- **Report Flow (`routes/items.py`, `templates/items/report.html`):** Added `/items/<id>/report` allowing logged-in non-owners to report an item with reason and optional details, blocking self-reports and duplicate open reports.
+- **Custom Error Pages (`app.py`, `templates/errors/403.html`, `404.html`, `500.html`):** Registered clean `403`, `404`, and `500` handlers (`500` rolls back broken SQL sessions cleanly and never exposes stack traces).
+
+### Files Created or Changed
+- `routes/items.py`, `app.py`: Added `detail`, `report_item`, and `403`/`404`/`500` handlers.
+- `templates/items/detail.html`, `templates/items/report.html`, `templates/errors/403.html`, `templates/errors/404.html`, `templates/errors/500.html`, `templates/_icons.html`: Added item detail, report form, error pages, `flag` and `arrow-left` Lucide icons.
+- `static/js/main.js`, `static/css/style.css`, `PROJECT_NOTES.md`: Added gallery thumbnail switcher, image fallback handler, responsive detail/error layout, and Milestone 6 documentation.
+
+### Database Tables Added
+- None (uses `items`, `item_images`, `borrow_requests`, and `reports` from Milestone 1).
+
+### Verification & Notes
+- `test_m0.py` through `test_m6.py` passed against an isolated SQLite test database (detail visibility rules, unavailable booking dates, `approx.` distance, report submission, duplicate open report blocking, and custom `403`, `404`, and `500` pages without tracebacks).
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306`.
+
+### Next Step
+- Milestone 7: Borrow requests and in-app notifications (date validation, borrower cancel, My requests, owner notification, unread count in navbar).

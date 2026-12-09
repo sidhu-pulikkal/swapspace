@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Something went wrong — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="error-section">
+  <div class="panel panel--narrow">
+    <p class="error-code tabular">Error 500</p>
+    <h1>Something went wrong</h1>
+    <p class="error-copy">
+      We could not complete that request right now. Please try again in a moment.
+    </p>
+    <a class="btn btn-primary" href="{{ url_for('main.home') }}">Go to home page</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import status_badge with context %}
+
+{% block title %}{{ item.title }} — SWAPSPACE{% endblock %}
+
+{% block content %}
+<div class="breadcrumb-row">
+  <a class="inline-icon-text" href="{{ url_for('items.browse') }}">
+    {{ icon("arrow-left") }}
+    <span>Back to browse</span>
+  </a>
+</div>
+
+<div class="detail-layout">
+  <div class="detail-main">
+    {% if not is_owner and item.status == "active" %}
+      <div class="mobile-jump-action">
+        <a class="btn btn-primary btn-block" href="#request-panel">Request this item</a>
+      </div>
+    {% endif %}
+
+    <div class="detail-gallery">
+      {% if item.images %}
+        <div class="detail-gallery__primary">
+          <img
+            id="detail-main-photo"
+            src="{{ url_for('static', filename='uploads/' ~ item.images[0].filename) }}"
+            alt="{{ item.title }}"
+            data-photo-fallback
+          >
+          <p class="photo-error-msg" hidden>Photo could not be loaded.</p>
+        </div>
+        {% if item.images|length > 1 %}
+          <div class="detail-gallery__thumbs" role="group" aria-label="Item photos">
+            {% for img in item.images %}
+              <button
+                type="button"
+                class="detail-thumb{% if loop.first %} is-selected{% endif %}"
+                data-gallery-thumb
+                data-full-src="{{ url_for('static', filename='uploads/' ~ img.filename) }}"
+                aria-label="View photo {{ loop.index }}"
+              >
+                <img
+                  src="{{ url_for('static', filename='uploads/' ~ img.filename) }}"
+                  alt="{{ item.title }} thumbnail {{ loop.index }}"
+                >
+              </button>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <div class="detail-gallery__placeholder">No photo uploaded</div>
+      {% endif %}
+    </div>
+
+    <div class="detail-header">
+      <div class="detail-badges">
+        {% if item.mode == "free" %}
+          {{ status_badge("Free", "success") }}
+        {% else %}
+          {{ status_badge(item.price_per_day|inr ~ " per day", "info") }}
+        {% endif %}
+        {% if item.status == "paused" %}
+          {{ status_badge("Paused", "warning") }}
+        {% elif item.status == "removed" %}
+          {{ status_badge("Removed", "danger") }}
+        {% endif %}
+      </div>
+
+      <h1 class="detail-title">{{ item.title }}</h1>
+
+      <p class="detail-meta tabular">
+        {{ item.category }} · Condition: {{ item.condition|replace("_", " ")|capitalize }}
+      </p>
+      <p class="detail-meta tabular">
+        <span class="inline-icon-text">
+          {{ icon("map-pin") }}
+          <span>
+            {{ item.area_label }}
+            {% if distance_km is not none %}
+              · {{ distance_km|distance_km }}
+            {% endif %}
+          </span>
+        </span>
+      </p>
+    </div>
+
+    <section class="detail-section" aria-labelledby="owner-heading">
+      <h2 class="section-subheading" id="owner-heading">Owner</h2>
+      <p class="owner-line">
+        <a href="{{ url_for('profile.public_profile', user_id=item.owner.id) }}">{{ item.owner.name }}</a>
+        {{ status_badge("New member", "neutral") }}
+      </p>
+    </section>
+
+    <section class="detail-section" aria-labelledby="desc-heading">
+      <h2 class="section-subheading" id="desc-heading">Description</h2>
+      <p class="detail-description">{{ item.description }}</p>
+    </section>
+
+    <section class="detail-section" aria-labelledby="dates-heading">
+      <h2 class="section-subheading" id="dates-heading">Unavailable dates</h2>
+      {% if unavailable_bookings %}
+        <ul class="unavailable-list tabular">
+          {% for booking in unavailable_bookings %}
+            <li>{{ booking.start_date|date_ist }} to {{ booking.end_date|date_ist }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted-text">No upcoming bookings — dates are currently open.</p>
+      {% endif %}
+    </section>
+
+    {% if not is_owner and item.status == "active" %}
+      <div class="report-link-row">
+        <a class="quiet-link" href="{{ url_for('items.report_item', item_id=item.id) }}">
+          {{ icon("flag") }}
+          <span>Report this item</span>
+        </a>
+      </div>
+    {% endif %}
+  </div>
+
+  <aside class="detail-sidebar" id="request-panel" aria-labelledby="request-panel-heading">
+    <div class="panel">
+      <h2 class="section-subheading" id="request-panel-heading">Borrow this item</h2>
+      {% if is_owner %}
+        <p class="muted-text section-gap-sm">This is your own listing.</p>
+        <a class="btn btn-secondary btn-block" href="{{ url_for('items.edit', item_id=item.id) }}">Edit item</a>
+      {% elif item.status != "active" %}
+        <p class="muted-text">This item is not currently open for new requests.</p>
+      {% else %}
+        <p class="muted-text">
+          Borrow request dates and messaging open in the next milestone.
+        </p>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

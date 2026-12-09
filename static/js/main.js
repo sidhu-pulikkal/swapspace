@@ -97,6 +97,35 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  // Item detail gallery thumbnail switcher and image error fallback.
+  var mainPhoto = document.getElementById("detail-main-photo");
+  var thumbBtns = document.querySelectorAll("[data-gallery-thumb]");
+  if (mainPhoto && thumbBtns.length) {
+    thumbBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var newSrc = btn.getAttribute("data-full-src");
+        if (newSrc) {
+          mainPhoto.src = newSrc;
+          mainPhoto.hidden = false;
+        }
+        thumbBtns.forEach(function (other) {
+          other.classList.remove("is-selected");
+        });
+        btn.classList.add("is-selected");
+      });
+    });
+  }
+
+  document.querySelectorAll("[data-photo-fallback]").forEach(function (imgEl) {
+    imgEl.addEventListener("error", function () {
+      imgEl.hidden = true;
+      var msg = imgEl.parentElement && imgEl.parentElement.querySelector(".photo-error-msg");
+      if (msg) {
+        msg.hidden = false;
+      }
+    });
+  });
+
   // 4. Shared Leaflet approximate-area map picker (runs only on pages with #location-picker-map).
   var mapEl = document.getElementById("location-picker-map");
   if (mapEl) {

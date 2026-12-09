@@ -5,6 +5,7 @@ Every state-changing route requires a CSRF-protected POST and verifies that the
 current user owns the item or is an admin (returning HTTP 403 otherwise).
 """
 
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
@@ -15,7 +16,7 @@ from wtforms import SelectField, StringField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional, ValidationError
 
 from extensions import db
-from models import ITEM_CATEGORIES, Item, ItemImage, User
+from models import ITEM_CATEGORIES, BorrowRequest, Item, ItemImage, Report, User
 from utils import (
     MANGALURU_AREA_PRESETS,
     MANGALURU_DEFAULT_LAT,
@@ -23,6 +24,7 @@ from utils import (
     MAX_ITEM_PHOTOS,
     bounding_box,
     delete_uploaded_file,
+    get_ist_timezone,
     haversine_km,
     paginate_list,
     round_coord,
@@ -404,6 +406,135 @@ def create():
         ),
         status_code,
     )
+
+
+_REPORT_REASONS = [
+    ("Inaccurate description", "Inaccurate description"),
+    ("Prohibited or unsafe item", "Prohibited or unsafe item"),
+    ("Spam or duplicate listing", "Spam or duplicate listing"),
+    ("Suspected scam or misleading price", "Suspected scam or misleading price"),
+    ("Other", "Other"),
+]
+
+
+class ReportForm(FlaskForm):
+    """Form for reporting an item listing for admin review."""
+
+    reason = SelectField(
+        "Reason",
+        choices=_REPORT_REASONS,
+        validators=[DataRequired(message="Choose a reason for reporting.")],
+    )
+    details = TextAreaField(
+        "Additional details (optional)",
+        filters=[_strip_text],
+        validators=[
+            Optional(),
+            Length(max=500, message="Details must be 500 characters or fewer."),
+        ],
+    )
+
+
+def _can_view_item(item):
+    """Check whether current_user is allowed to view non-active or suspended listings."""
+    is_owner_or_admin = current_user.is_authenticated and (
+        current_user.id == item.owner_id or current_user.role == "admin"
+    )
+    if item.owner.is_suspended and not is_owner_or_admin:
+        return False
+    if item.status != "active" and not is_owner_or_admin:
+        return False
+    return True
+
+
+@items_bp.route("/<int:item_id>")
+def detail(item_id):
+    """Show full item details, unavailable booking dates, owner info, and report link."""
+    item = db.session.execute(
+        db.select(Item)
+        .options(selectinload(Item.images), selectinload(Item.owner))
+        .where(Item.id == item_id)
+    ).scalar_one_or_none()
+    if item is None or not _can_view_item(item):
+        abort(404)
+
+    distance_km = None
+    if (
+        current_user.is_authenticated
+        and current_user.latitude is not None
+        and current_user.longitude is not None
+    ):
+        distance_km = haversine_km(
+            current_user.latitude, current_user.longitude, item.latitude, item.longitude
+        )
+
+    today_ist = datetime.now(timezone.utc).astimezone(get_ist_timezone()).date()
+    unavailable_bookings = (
+        db.session.execute(
+            db.select(BorrowRequest)
+            .where(
+                BorrowRequest.item_id == item.id,
+                BorrowRequest.status.in_(("approved", "handed_over")),
+                BorrowRequest.end_date >= today_ist,
+            )
+            .order_by(BorrowRequest.start_date.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+    is_owner = current_user.is_authenticated and current_user.id == item.owner_id
+    return render_template(
+        "items/detail.html",
+        item=item,
+        distance_km=distance_km,
+        unavailable_bookings=unavailable_bookings,
+        is_owner=is_owner,
+    )
+
+
+@items_bp.route("/<int:item_id>/report", methods=["GET", "POST"])
+@login_required
+def report_item(item_id):
+    """Submit a report against an item listing for admin review."""
+    item = db.session.execute(
+        db.select(Item).options(selectinload(Item.owner)).where(Item.id == item_id)
+    ).scalar_one_or_none()
+    if item is None or item.status == "removed" or item.owner.is_suspended:
+        abort(404)
+
+    if item.owner_id == current_user.id:
+        flash("You cannot report your own listing.", "warning")
+        return redirect(url_for("items.detail", item_id=item.id))
+
+    existing_open = db.session.execute(
+        db.select(Report.id).where(
+            Report.reporter_id == current_user.id,
+            Report.item_id == item.id,
+            Report.status == "open",
+        )
+    ).scalar_one_or_none()
+    if existing_open is not None:
+        flash("You already have an open report for this item.", "info")
+        return redirect(url_for("items.detail", item_id=item.id))
+
+    form = ReportForm()
+    if form.validate_on_submit():
+        report = Report(
+            reporter_id=current_user.id,
+            reported_user_id=item.owner_id,
+            item_id=item.id,
+            reason=form.reason.data,
+            details=form.details.data or None,
+            status="open",
+        )
+        db.session.add(report)
+        db.session.commit()
+        flash("Report submitted. An admin will review it.", "success")
+        return redirect(url_for("items.detail", item_id=item.id))
+
+    status_code = 400 if request.method == "POST" else 200
+    return render_template("items/report.html", item=item, form=form), status_code
 
 
 @items_bp.route("/<int:item_id>/edit", methods=["GET", "POST"])
