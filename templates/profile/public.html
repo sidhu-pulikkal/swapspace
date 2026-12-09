@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% from "_macros.html" import status_badge with context %}
 
 {% block title %}{{ profile_user.name }} — SWAPSPACE{% endblock %}
 
 {% block content %}
 <section class="page-section" aria-labelledby="profile-name-heading">
-  <div class="panel panel--narrow">
+  <div class="panel panel--narrow section-gap">
     <div class="profile-header">
       <div>
         <h1 class="profile-header__name" id="profile-name-heading">{{ profile_user.name }}</h1>
@@ -27,10 +28,68 @@
       {% endif %}
     </div>
 
+    <div class="trust-box">
+      <div class="trust-box__header">
+        <div>
+          <h2 class="section-subheading section-title--flush">Trust standing</h2>
+          <div class="trust-box__badge-row">
+            {% if trust.display_score is not none %}
+              {{ status_badge(trust.label ~ " (" ~ trust.display_score ~ "/100)", trust.tone) }}
+            {% else %}
+              {{ status_badge(trust.label, trust.tone) }}
+            {% endif %}
+          </div>
+        </div>
+        <a class="muted-link" href="{{ url_for('reviews.how_trust_works') }}">How trust works</a>
+      </div>
+
+      <dl class="trust-stats tabular">
+        <div class="trust-stat">
+          <dt>Completed exchanges</dt>
+          <dd>{{ trust.completed_exchanges }}</dd>
+        </div>
+        <div class="trust-stat">
+          <dt>Average rating</dt>
+          <dd>{{ (trust.avg_rating ~ " / 5") if trust.avg_rating is not none else "No ratings yet" }}</dd>
+        </div>
+        <div class="trust-stat">
+          <dt>Reviews</dt>
+          <dd>{{ trust.review_count }}</dd>
+        </div>
+      </dl>
+    </div>
+
     {% if is_own_profile %}
       <p class="profile-privacy-note">
         Your email address and phone number are private and never appear on this public profile.
       </p>
+    {% endif %}
+  </div>
+
+  <div class="panel panel--narrow">
+    <h2 class="section-subheading">Reviews received ({{ trust.review_count }})</h2>
+    {% if reviews_received %}
+      <ul class="review-list">
+        {% for review in reviews_received %}
+          <li class="review-item">
+            <div class="review-item__top">
+              <a href="{{ url_for('profile.public_profile', user_id=review.reviewer.id) }}">
+                {{ review.reviewer.name }}
+              </a>
+              <span class="inline-icon-text tabular">
+                {{ icon("star") }}
+                <span>{{ review.rating }} / 5</span>
+              </span>
+            </div>
+            {% if review.comment %}
+              <p class="review-item__comment">{{ review.comment }}</p>
+            {% endif %}
+            <p class="review-item__date tabular">{{ review.created_at|date_ist }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted-text">No reviews yet.</p>
     {% endif %}
   </div>
 </section>

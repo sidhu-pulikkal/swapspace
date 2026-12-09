@@ -1530,6 +1530,104 @@ a:hover {
   align-items: center;
 }
 
+/* Trust score box and reviews list */
+.trust-box {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.trust-box__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.trust-box__badge-row {
+  margin-top: var(--space-2);
+}
+
+.muted-link {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.trust-stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@media (min-width: 640px) {
+  .trust-stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.trust-stat {
+  padding: var(--space-3);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.trust-stat dt {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.trust-stat dd {
+  margin: var(--space-1) 0 0 0;
+  font-size: var(--text-h3);
+  font-weight: var(--weight-bold);
+}
+
+.review-list {
+  list-style: none;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.review-item {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.review-item__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-small);
+}
+
+.review-item__comment {
+  margin-top: var(--space-2);
+}
+
+.review-item__date {
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.plain-list {
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-small);
+}
+
+.section-top-gap {
+  margin-top: var(--space-5);
+}
+
 /* Item tile macro (ready for Milestone 5) */
 .item-tile {
   background-color: var(--color-surface);

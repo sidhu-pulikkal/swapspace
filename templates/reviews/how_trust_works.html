@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge with context %}
+
+{% block title %}How Trust Score works — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="trust-heading">
+  <div class="page-header">
+    <h1 id="trust-heading">How Trust Score works</h1>
+    <p class="page-subtitle">
+      Every SWAPSPACE member's trust label comes directly from real completed exchanges, ratings, and moderated reports.
+    </p>
+  </div>
+
+  <div class="panel panel--narrow">
+    <h2 class="section-subheading">Score formula (0 to 100)</h2>
+    <ul class="plain-list tabular">
+      <li><strong>Starting score:</strong> 50 points for every new account.</li>
+      <li><strong>Completed exchanges:</strong> +4 points for each returned borrow, up to +24 points (6 completed exchanges).</li>
+      <li><strong>Average star rating:</strong> +10 points per star above 3 (or -10 per star below 3), computed as <code>(average rating - 3) × 10</code>.</li>
+      <li><strong>Upheld reports:</strong> -10 points per upheld report confirmed by an admin, up to -30 points.</li>
+      <li><strong>Bounds:</strong> Final scores are clamped between 0 and 100.</li>
+    </ul>
+
+    <h2 class="section-subheading section-top-gap">Trust labels</h2>
+    <dl class="detail-kv-list">
+      <div class="detail-kv-row">
+        <dt>{{ status_badge("New member", "neutral") }}</dt>
+        <dd>Shown instead of a number until the member has received at least 3 reviews.</dd>
+      </div>
+      <div class="detail-kv-row">
+        <dt>{{ status_badge("Building", "warning") }}</dt>
+        <dd>3 or more reviews with a score under 60.</dd>
+      </div>
+      <div class="detail-kv-row">
+        <dt>{{ status_badge("Trusted", "info") }}</dt>
+        <dd>3 or more reviews with a score from 60 to 79.</dd>
+      </div>
+      <div class="detail-kv-row">
+        <dt>{{ status_badge("Highly trusted", "success") }}</dt>
+        <dd>3 or more reviews with a score of 80 or above.</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+{% endblock %}

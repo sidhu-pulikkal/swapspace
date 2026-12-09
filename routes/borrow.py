@@ -12,7 +12,8 @@ from wtforms import DateField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional
 
 from extensions import db
-from models import BorrowRequest, Item, Notification, utc_now
+from models import BorrowRequest, Item, Notification, Review, utc_now
+from routes.reviews import compute_trust_summary
 from utils import get_ist_timezone, haversine_km
 
 borrow_bp = Blueprint("borrow", __name__, url_prefix="/borrow")
@@ -201,6 +202,7 @@ def create_request(item_id):
             unavailable_bookings=unavailable_bookings,
             is_owner=False,
             request_form=form,
+            owner_trust=compute_trust_summary(item.owner_id),
         ),
         400,
     )
@@ -267,6 +269,21 @@ def request_detail(request_id):
         abort(403)
 
     show_phones = req.status in ("approved", "handed_over", "returned")
+    reviews_list = []
+    user_has_reviewed = False
+    if req.status == "returned":
+        reviews_list = (
+            db.session.execute(
+                db.select(Review)
+                .options(selectinload(Review.reviewer))
+                .where(Review.request_id == req.id)
+                .order_by(Review.created_at.asc())
+            )
+            .scalars()
+            .all()
+        )
+        user_has_reviewed = any(r.reviewer_id == current_user.id for r in reviews_list)
+
     return render_template(
         "borrow/detail.html",
         req=req,
@@ -275,6 +292,8 @@ def request_detail(request_id):
         show_phones=show_phones,
         is_overdue=_is_overdue(req),
         steps=_request_steps(req),
+        reviews_list=reviews_list,
+        user_has_reviewed=user_has_reviewed,
     )
 
 

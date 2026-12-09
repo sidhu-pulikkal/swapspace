@@ -37,9 +37,9 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 9 — Handover and return
-- **Completed:** Milestones 0–9 (Skeleton, DB, Accounts, Profiles, Items & uploads, Browse, Item detail/report/errors, Borrow requests & notifications, Owner decisions, Handover/return/overdue; verified in SQLite test DB)
-- **Next milestone:** Milestone 10 — Reviews and Trust Score (`routes/reviews.py`, 1–5 star reviews, Trust Score formula, `"How trust works"` page)
+- **Current milestone:** Milestone 10 — Reviews and Trust Score
+- **Completed:** Milestones 0–10 (Skeleton, DB, Accounts, Profiles, Items & uploads, Browse, Item detail/report/errors, Borrow requests & notifications, Owner decisions, Handover/return/overdue, Reviews & Trust Score; verified in SQLite test DB)
+- **Next milestone:** Milestone 11 — Admin, `make_admin.py`, temporary `seed_demo.py`, and `README.md`
 
 ---
 
@@ -316,3 +316,28 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 10: Reviews and Trust Score (one review per side after return, `0`–`100` score formula, trust labels, `"How trust works"` page).
+
+---
+
+## Milestone 10: Reviews and Trust Score
+
+### Technical Decisions
+- **Reviews Blueprint (`routes/reviews.py`):** Added `/reviews/request/<id>` allowing only the borrower or owner (`HTTP 403` otherwise) to leave a single 1–5 star review with optional comment up to 300 characters after `status == "returned"`. Duplicate reviews are blocked cleanly via both query checks and the database unique constraint.
+- **Trust Score Calculation (`compute_trust_summary`):** Implements the exact formula (`50` start, `+4` per completed exchange capped at `+24`, `(average rating - 3) * 10`, `-10` per upheld `resolved` report capped at `-30`, clamped `0` to `100`). Shows `"New member"` without a score number until a user has at least 3 reviews; thereafter shows `Building` (`< 60`), `Trusted` (`60–79`), or `Highly trusted` (`80+`).
+- **Transparent Trust UI:** Updated `templates/profile/public.html` (showing trust label, completed exchanges, average rating, review count, received reviews, and link to `/trust`), `templates/items/detail.html` (live owner trust badge), and added `templates/reviews/how_trust_works.html` explaining the exact formula.
+
+### Files Created or Changed
+- `routes/reviews.py`, `templates/reviews/form.html`, `templates/reviews/how_trust_works.html`: Created reviews blueprint, review form, and How Trust Score Works page.
+- `app.py`, `routes/profile.py`, `routes/items.py`, `routes/borrow.py`: Registered `reviews_bp` and wired trust summaries and exchange reviews.
+- `templates/profile/public.html`, `templates/items/detail.html`, `templates/borrow/detail.html`, `templates/_icons.html`: Displayed trust badges/inputs, star ratings, and Leave a review button after return.
+- `static/css/style.css`, `PROJECT_NOTES.md`: Added trust stats grid, review list styles, and Milestone 10 notes.
+
+### Database Tables Added
+- None (uses `reviews`, `borrow_requests`, and `reports` from Milestone 1).
+
+### Verification & Notes
+- `test_m0.py` through `test_m10.py` passed against an isolated SQLite test database (post-return enforcement, stranger `403`, duplicate review prevention, `"New member"` hiding score under 3 reviews, `+24` exchange bonus cap, `-30` upheld report penalty cap, dismissed reports ignored, and `/trust` page).
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306`.
+
+### Next Step
+- Milestone 11: Admin dashboard, user suspend/unsuspend, item remove/restore, report queue, audit log, `make_admin.py`, temporary `seed_demo.py`, and `README.md`.

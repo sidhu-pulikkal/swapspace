@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import form_field %}
+
+{% block title %}Review {{ reviewee.name }} — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="review-heading">
+  <div class="page-header">
+    <h1 id="review-heading">Leave a review</h1>
+    <p class="page-subtitle">
+      Rate your exchange of <strong>{{ req.item.title }}</strong> with {{ reviewee.name }}.
+    </p>
+  </div>
+
+  <div class="panel panel--narrow">
+    <form method="post" action="{{ url_for('reviews.leave_review', request_id=req.id) }}" novalidate>
+      {{ form.hidden_tag() }}
+      {{ form_field(form.rating, required=True) }}
+      {{ form_field(
+        form.comment,
+        hint="Optional comment up to 300 characters.",
+        rows=4
+      ) }}
+
+      <div class="form-actions form-actions--row">
+        <button type="submit" class="btn btn-primary">Submit review</button>
+        <a class="btn btn-secondary" href="{{ url_for('borrow.request_detail', request_id=req.id) }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

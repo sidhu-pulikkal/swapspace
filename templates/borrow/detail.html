@@ -224,6 +224,39 @@
         </form>
       </div>
     {% endif %}
+
+    {% if req.status == "returned" %}
+      <div class="decision-panel">
+        <h2 class="section-subheading">Reviews</h2>
+        {% if reviews_list %}
+          <ul class="review-list section-gap-sm">
+            {% for review in reviews_list %}
+              <li class="review-item">
+                <div class="review-item__top">
+                  <strong>{{ review.reviewer.name }}</strong>
+                  <span class="inline-icon-text tabular">
+                    {{ icon("star") }}
+                    <span>{{ review.rating }} / 5</span>
+                  </span>
+                </div>
+                {% if review.comment %}
+                  <p class="review-item__comment">{{ review.comment }}</p>
+                {% endif %}
+                <p class="review-item__date tabular">{{ review.created_at|date_ist }}</p>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted-text section-gap-sm">No reviews written for this exchange yet.</p>
+        {% endif %}
+
+        {% if (is_borrower or is_owner) and not user_has_reviewed %}
+          <a class="btn btn-primary" href="{{ url_for('reviews.leave_review', request_id=req.id) }}">
+            Leave a review
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

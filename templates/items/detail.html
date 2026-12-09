@@ -90,7 +90,12 @@
       <h2 class="section-subheading" id="owner-heading">Owner</h2>
       <p class="owner-line">
         <a href="{{ url_for('profile.public_profile', user_id=item.owner.id) }}">{{ item.owner.name }}</a>
-        {{ status_badge("New member", "neutral") }}
+        {% if owner_trust.display_score is not none %}
+          {{ status_badge(owner_trust.label ~ " (" ~ owner_trust.display_score ~ "/100)", owner_trust.tone) }}
+        {% else %}
+          {{ status_badge(owner_trust.label, owner_trust.tone) }}
+        {% endif %}
+        <a class="muted-link" href="{{ url_for('reviews.how_trust_works') }}">How trust works</a>
       </p>
     </section>
 

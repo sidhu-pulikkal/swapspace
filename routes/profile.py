@@ -9,11 +9,13 @@ import re
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
+from sqlalchemy.orm import selectinload
 from wtforms import StringField
 from wtforms.validators import DataRequired, Length, Optional, ValidationError
 
 from extensions import db
-from models import User
+from models import Review, User
+from routes.reviews import compute_trust_summary
 from utils import MANGALURU_AREA_PRESETS, MANGALURU_DEFAULT_LAT, MANGALURU_DEFAULT_LNG, round_coord
 
 profile_bp = Blueprint("profile", __name__, url_prefix="/profile")
@@ -147,9 +149,24 @@ def public_profile(user_id):
     if profile_user is None or profile_user.is_suspended:
         abort(404)
 
+    trust = compute_trust_summary(profile_user.id)
+    reviews_received = (
+        db.session.execute(
+            db.select(Review)
+            .options(selectinload(Review.reviewer))
+            .where(Review.reviewee_id == profile_user.id)
+            .order_by(Review.created_at.desc(), Review.id.desc())
+            .limit(20)
+        )
+        .scalars()
+        .all()
+    )
+
     is_own_profile = current_user.is_authenticated and current_user.id == profile_user.id
     return render_template(
         "profile/public.html",
         profile_user=profile_user,
         is_own_profile=is_own_profile,
+        trust=trust,
+        reviews_received=reviews_received,
     )
