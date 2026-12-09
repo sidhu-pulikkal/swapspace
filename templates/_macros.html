@@ -85,9 +85,8 @@
 
 {# Reusable item tile for Browse (Milestone 5) and Home recently listed. #}
 {% macro item_tile(item, distance_km=None) -%}
-  {%- set target_url = url_for('items.detail', item_id=item.id) if (current_app is defined and 'items.detail' in current_app.view_functions) else url_for('items.browse') -%}
   <article class="item-tile">
-    <a class="item-tile__link" href="{{ target_url }}">
+    <a class="item-tile__link" href="{{ url_for('items.detail', item_id=item.id) }}">
       <div class="item-tile__media">
         {% if item.primary_image_url %}
           <img class="item-tile__img" src="{{ item.primary_image_url }}" alt="{{ item.title }}" loading="lazy">

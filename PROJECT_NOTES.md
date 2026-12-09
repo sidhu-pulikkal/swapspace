@@ -37,9 +37,9 @@ This log tracks the beginner glossary, build status, technical decisions, files 
 ---
 
 ## Build Status
-- **Current milestone:** Milestone 11 — Admin, helper scripts, and README
-- **Completed:** Milestones 0–11 (Full feature set: Skeleton, DB, Accounts, Profiles, Items & uploads, Browse, Detail/report/errors, Borrow requests/alerts, Owner decisions, Handover/return/overdue, Reviews/Trust Score, Admin moderation/scripts/README; verified in SQLite test DB)
-- **Next milestone:** Milestone 12 — Design QA pass across `360px`, `768px`, and `1280px` widths
+- **Current milestone:** Milestone 12 — Design QA pass (MVP Complete)
+- **Completed:** Milestones 0–12 (All milestones implemented, verified in automated tests and browser QA across `360px`, `768px`, and `1280px` widths using a local SQLite test database)
+- **Next step:** Local MySQL 8 setup (`init_db.py`, optional `seed_demo.py`, `python app.py`) by student on Windows 11
 
 ---
 
@@ -365,3 +365,19 @@ FLUSH PRIVILEGES;
 
 ### Next Step
 - Milestone 12: Full Design QA pass (no new features; inspect every page at `360px`, `768px`, and `1280px` widths against `DESIGN.md`, fix any visual issues, and re-verify).
+
+---
+
+## Milestone 12: Design QA Pass
+
+### Issues Found & Fixed
+1. **Item card links (`templates/_macros.html`):** Fixed `item_tile()` which fell back to `/items/browse` inside macro scope because `current_app` was undefined inside Jinja macro scope; updated to link directly to `url_for('items.detail', item_id=item.id)` and added link assertions in `test_m5.py`.
+2. **Admin report placeholders (`templates/admin/reports.html`):** Shortened note placeholders to `"Note (-10 trust points)"` and `"Note (no trust penalty)"` so they no longer clip on `360px` screens.
+3. **Admin stacked action controls (`static/css/style.css`):** Stacked `.inline-admin-form` vertically with full-width note inputs below `1024px` (`360px` and `768px`) and top-aligned mobile table labels (`align-items: flex-start`).
+4. **Admin empty-state width (`templates/admin/audit_log.html`, `users.html`, `items.html`, `reports.html`, `static/css/style.css`):** Added `.admin-section .empty-state { max-width: none; }` so empty-state boxes align cleanly to the full container width alongside the dashboard panel.
+5. **Back-link touch targets (`static/css/style.css`):** Set `min-height: var(--control-height)` (`44px`) on `.breadcrumb-row a`.
+
+### Verification & Notes
+- `test_m0.py` through `test_m11.py` passed after all code and CSS fixes against an isolated SQLite test database.
+- Re-verified all fixes in a live Chromium browser across `360px`, `768px`, and `1280px` against the temporary SQLite seeded server (`http://127.0.0.1:5057`): zero horizontal overflow, zero console or local asset errors, verified item tile navigation, Leaflet `1.9.4` OpenStreetMap rendering on `/profile/edit`, trust scores and privacy on `/profile/2`, and admin moderation tables.
+- **Live MySQL 8 testing: NOT RUN** because MySQL 8 Server is not installed/running on `127.0.0.1:3306` in this environment.

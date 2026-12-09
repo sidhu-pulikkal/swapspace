@@ -4,7 +4,7 @@
 {% block title %}Admin reports — SWAPSPACE{% endblock %}
 
 {% block content %}
-<section class="page-section" aria-labelledby="admin-reports-heading">
+<section class="page-section admin-section" aria-labelledby="admin-reports-heading">
   <div class="page-header page-header--split">
     <div>
       <h1 id="admin-reports-heading">Report queue</h1>
@@ -80,7 +80,7 @@
                     type="text"
                     maxlength="300"
                     class="form-control"
-                    placeholder="Reason upheld (deducts 10 trust points)"
+                    placeholder="Note (-10 trust points)"
                   >
                 </div>
                 <button type="submit" class="btn btn-danger btn-sm">Resolve (uphold)</button>
@@ -96,7 +96,7 @@
                     type="text"
                     maxlength="300"
                     class="form-control"
-                    placeholder="Reason dismissed (no trust penalty)"
+                    placeholder="Note (no trust penalty)"
                   >
                 </div>
                 <button type="submit" class="btn btn-secondary btn-sm">Dismiss</button>
