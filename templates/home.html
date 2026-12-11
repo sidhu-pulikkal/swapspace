@@ -1,20 +1,147 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% from "_macros.html" import empty_state, item_tile with context %}
 
 {% block title %}SWAPSPACE — Borrow nearby in Mangaluru{% endblock %}
 
-{% block content %}
-<section class="hero">
-  <h1 class="hero__title">Why buy when you can borrow?</h1>
-  <p class="hero__lead">
-    Borrow everyday tools, books, electronics and sports gear from students and neighbours across Mangaluru.
-  </p>
-  <div class="hero__actions">
-    <a class="btn btn-primary" href="{{ url_for('items.browse') }}">Browse nearby items</a>
-    <a class="btn btn-secondary" href="{{ url_for('items.create') }}">List an item</a>
-  </div>
-</section>
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hero-pendulum.css') }}">
+{% endblock %}
 
+{% block main_class %} site-main--flush-top{% endblock %}
+
+{% macro pwh_face(side) -%}
+  {%- set is_bone = (side == "L") -%}
+  <div
+    {% if not is_bone %}id="pwh-face-r"{% endif %}
+    class="pwh-face {{ 'pwh-face--bone' if is_bone else 'pwh-face--ink' }}"
+    {% if is_bone %}aria-hidden="true"{% endif %}
+  >
+    <div class="pwh-wash"></div>
+
+    <div class="pwh-bar pwh-fade">
+      <a class="pwh-logo" href="{{ url_for('main.home') }}" {% if is_bone %}tabindex="-1"{% endif %}>
+        SWAPSPACE
+      </a>
+
+      <nav aria-label="Featured categories">
+        <ul class="pwh-links">
+          <li>
+            <a href="{{ url_for('items.browse', category='Tools') }}" {% if is_bone %}tabindex="-1"{% endif %}>Tools</a>
+          </li>
+          <li>
+            <a href="{{ url_for('items.browse', category='Electronics') }}" {% if is_bone %}tabindex="-1"{% endif %}>Electronics</a>
+          </li>
+          <li>
+            <a href="{{ url_for('items.browse', category='Books') }}" {% if is_bone %}tabindex="-1"{% endif %}>Books</a>
+          </li>
+          <li>
+            <a href="{{ url_for('items.browse', category='Sports') }}" {% if is_bone %}tabindex="-1"{% endif %}>Sports</a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="pwh-tools">
+        <a
+          class="pwh-tool"
+          href="{{ url_for('items.browse') }}"
+          {% if is_bone %}tabindex="-1"{% endif %}
+          aria-label="Search nearby items"
+        >
+          {{ icon("search") }}
+          <span class="pwh-tool-label">Search</span>
+        </a>
+        {% if current_user.is_authenticated %}
+          <a
+            class="pwh-tool"
+            href="{{ url_for('borrow.my_requests') }}"
+            {% if is_bone %}tabindex="-1"{% endif %}
+          >
+            <span class="pwh-tool-label">My requests</span>
+          </a>
+        {% else %}
+          <a
+            class="pwh-tool"
+            href="{{ url_for('items.create') }}"
+            {% if is_bone %}tabindex="-1"{% endif %}
+          >
+            <span>List item</span>
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if is_bone %}
+      <p class="pwh-head" id="pwh-head-l">
+        <span class="pwh-line pwh-in" style="animation-delay: 0.55s">BORROW FROM</span>
+        <span class="pwh-line pwh-in" style="animation-delay: 0.64s">A NEIGHBOUR.</span>
+      </p>
+    {% else %}
+      <h1 class="pwh-head" id="pwh-head-r">
+        <span class="pwh-line pwh-in" style="animation-delay: 0.55s">NEED TOOLS</span>
+        <span class="pwh-line pwh-in" style="animation-delay: 0.64s">FOR A DAY?</span>
+      </h1>
+    {% endif %}
+
+    <div class="pwh-foot pwh-fade">
+      <p class="pwh-tagline">
+        Why buy when you can borrow? Borrow everyday tools, books, electronics and sports gear across Mangaluru.
+      </p>
+      <div class="pwh-cta-row">
+        <a
+          class="pwh-cta pwh-cta--primary"
+          href="{{ url_for('items.browse') }}"
+          {% if is_bone %}tabindex="-1"{% endif %}
+        >
+          <span>Browse nearby items</span>
+          {{ icon("arrow-right") }}
+        </a>
+        <a
+          class="pwh-cta pwh-cta--secondary"
+          href="{{ url_for('items.create') }}"
+          {% if is_bone %}tabindex="-1"{% endif %}
+        >
+          <span>List an item</span>
+        </a>
+      </div>
+    </div>
+  </div>
+{%- endmacro %}
+
+{% block full_bleed_hero %}
+<section
+  id="pwh-root"
+  class="pwh-root"
+  aria-label="SWAPSPACE interactive hero"
+  data-questions='["NEED TOOLS\nFOR A DAY?","FORGOT YOUR\nCALCULATOR?","WHY BUY WHEN\nYOU CAN BORROW?"]'
+  data-answers='["BORROW FROM\nA NEIGHBOUR.","SWAPSPACE\nHAS A SPARE.","RETURN IT\nWHEN DONE."]'
+>
+  {{ pwh_face("L") }}
+  <div id="pwh-shade" class="pwh-shade" aria-hidden="true"></div>
+  {{ pwh_face("R") }}
+
+  <svg class="pwh-rope" aria-hidden="true">
+    <line id="pwh-rope-shadow" stroke="rgba(0,0,0,.14)" stroke-width="3" stroke-linecap="round" />
+    <line id="pwh-rope-main" stroke="#8A8A8A" stroke-width="2" stroke-linecap="round" />
+    <line id="pwh-rope-highlight" stroke="rgba(255,255,255,.3)" stroke-width="0.8" stroke-linecap="round" />
+  </svg>
+
+  <div id="pwh-charm-box" class="pwh-charmbox">
+    <button
+      id="pwh-charm-btn"
+      type="button"
+      class="pwh-charm"
+      aria-label="Swing the keychain to switch between borrow questions and answers"
+    ></button>
+  </div>
+
+  <p id="pwh-live" class="pwh-sr-only" aria-live="polite">
+    NEED TOOLS FOR A DAY? BORROW FROM A NEIGHBOUR.
+  </p>
+</section>
+{% endblock %}
+
+{% block content %}
 <section class="section" id="how-it-works" aria-labelledby="how-it-works-heading">
   <h2 class="section__title" id="how-it-works-heading">How it works</h2>
   <ol class="steps-list">
@@ -69,4 +196,8 @@
     ) }}
   {% endif %}
 </section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/hero-pendulum.js') }}" defer></script>
 {% endblock %}

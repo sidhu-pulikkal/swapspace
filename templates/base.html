@@ -134,9 +134,12 @@
     </div>
   </header>
 
-  <main id="main-content" class="site-main" tabindex="-1">
+  <main id="main-content" class="site-main{% block main_class %}{% endblock %}" tabindex="-1">
     <div class="container">
       {{ flash_messages() }}
+    </div>
+    {% block full_bleed_hero %}{% endblock %}
+    <div class="container">
       {% block content %}{% endblock %}
     </div>
   </main>

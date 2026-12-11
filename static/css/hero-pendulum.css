@@ -1,0 +1,431 @@
+/* Pendulum Wipe Hero — SWAPSPACE edition (plain CSS port, loaded on home page only). */
+
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&family=Inter:wght@600&display=swap');
+
+.pwh-root {
+  position: relative;
+  width: 100%;
+  height: clamp(600px, 85svh, 780px);
+  overflow: hidden;
+  container-type: size;
+  isolation: isolate;
+  --pwh-g: clamp(16px, 3.4cqw, 48px);
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: #0A0A0A;
+  color: #F5F5F5;
+}
+
+.pwh-root a {
+  color: inherit;
+}
+
+.pwh-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.pwh-face--bone {
+  background: #F5F5F5;
+  color: #0A0A0A;
+  z-index: 0;
+}
+
+.pwh-face--ink {
+  background: #0A0A0A;
+  color: #F5F5F5;
+  z-index: 2;
+}
+
+.pwh-wash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% -12%, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 62%),
+    radial-gradient(90% 60% at 50% 115%, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0) 70%);
+}
+
+.pwh-bar {
+  position: absolute;
+  left: var(--pwh-g);
+  right: var(--pwh-g);
+  top: var(--pwh-g);
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pwh-logo {
+  font-size: 16px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pwh-links {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 44px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pwh-links a {
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  padding: 4px 0;
+  transition: background-size 0.3s;
+}
+
+.pwh-links a:hover,
+.pwh-links a:focus-visible {
+  color: inherit;
+  background-size: 100% 1px;
+}
+
+.pwh-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pwh-tool {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s;
+}
+
+.pwh-tool:hover {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.pwh-tool svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.pwh-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+
+.pwh-face--bone .pwh-count {
+  background: #0A0A0A;
+  color: #F5F5F5;
+}
+
+.pwh-face--ink .pwh-count {
+  background: #F5F5F5;
+  color: #0A0A0A;
+}
+
+.pwh-head {
+  position: absolute;
+  left: var(--pwh-g);
+  right: var(--pwh-g);
+  top: 40%;
+  transform: translateY(-50%);
+  margin: 0;
+  text-align: center;
+  white-space: pre-line;
+  font-family: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(32px, 8.5cqw, 108px);
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pwh-line {
+  display: block;
+}
+
+.pwh-foot {
+  position: absolute;
+  left: var(--pwh-g);
+  right: var(--pwh-g);
+  bottom: var(--pwh-g);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.pwh-tagline {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  opacity: 0.85;
+  max-width: 38em;
+}
+
+.pwh-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.pwh-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.25, 1), background-color 0.2s;
+}
+
+.pwh-face--bone .pwh-cta--primary {
+  background: #0A0A0A;
+  color: #F5F5F5;
+  border: 1px solid #0A0A0A;
+}
+
+.pwh-face--ink .pwh-cta--primary {
+  background: #F5F5F5;
+  color: #0A0A0A;
+  border: 1px solid #F5F5F5;
+}
+
+.pwh-cta--secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+}
+
+.pwh-cta--secondary:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.pwh-cta:hover {
+  transform: translateY(-2px);
+}
+
+.pwh-cta svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.25s;
+}
+
+.pwh-cta:hover svg {
+  transform: translateX(3px);
+}
+
+.pwh-shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 72px;
+  z-index: 1;
+  transform-origin: 0 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.22),
+    rgba(0, 0, 0, 0.06) 40%,
+    rgba(0, 0, 0, 0)
+  );
+}
+
+.pwh-rope {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.pwh-charmbox {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  filter:
+    drop-shadow(9px 14px 9px rgba(0, 0, 0, 0.34))
+    drop-shadow(2px 3px 2px rgba(0, 0, 0, 0.24));
+}
+
+.pwh-charm {
+  position: relative;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  transform-origin: 50% 1%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pwh-charm:active {
+  cursor: grabbing;
+}
+
+.pwh-charm img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  animation: pwh-pop 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.pwh-root a:focus-visible,
+.pwh-root button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.pwh-charm:focus-visible {
+  outline-color: #9A9A9A;
+}
+
+.pwh-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  margin: 0;
+}
+
+@keyframes pwh-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.55) rotate(-14deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pwh-in {
+  animation: pwh-rise 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+@keyframes pwh-rise {
+  from {
+    opacity: 0;
+    transform: translateY(38%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pwh-fade {
+  animation: pwh-fade 0.8s ease both;
+}
+
+@keyframes pwh-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@container (max-width: 860px) {
+  .pwh-links,
+  .pwh-tool-label {
+    display: none;
+  }
+}
+
+@container (max-width: 520px) {
+  .pwh-logo {
+    font-size: 14px;
+    letter-spacing: 0.11em;
+  }
+  .pwh-tool {
+    padding: 0 8px;
+  }
+  .pwh-tagline {
+    font-size: 14px;
+  }
+  .pwh-cta-row {
+    gap: 10px;
+  }
+  .pwh-cta {
+    height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwh-in,
+  .pwh-fade,
+  .pwh-charm img {
+    animation: none;
+  }
+  .pwh-cta,
+  .pwh-cta svg,
+  .pwh-links a {
+    transition: none;
+  }
+}

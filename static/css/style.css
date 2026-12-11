@@ -371,6 +371,15 @@ a:hover {
   padding-bottom: var(--space-7);
 }
 
+.site-main--flush-top {
+  padding-top: 0;
+}
+
+.site-main--flush-top .flash-stack {
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
 /* Icons */
 .icon {
   flex-shrink: 0;
