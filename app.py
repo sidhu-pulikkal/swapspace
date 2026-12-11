@@ -6,7 +6,7 @@ import os
 import threading
 
 from authlib.integrations.flask_client import OAuth
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, abort, jsonify, render_template, request, send_from_directory, session
 from flask_login import current_user, user_loaded_from_cookie
 from flask_wtf.csrf import CSRFError
 from sqlalchemy.pool import NullPool
@@ -120,6 +120,7 @@ def create_app(config_class=Config):
             "service_worker",
             "assetlinks",
             "offline",
+            "download_apk",
         ):
             return None
         from models import ensure_schema_columns
@@ -156,6 +157,20 @@ def create_app(config_class=Config):
     def offline():
         """Serve a crisp offline screen when the mobile device loses network access."""
         return render_template("errors/offline.html")
+
+    @app.route("/download/swapspace.apk")
+    def download_apk():
+        """Serve the signed Android APK directly with proper APK MIME headers."""
+        downloads_dir = os.path.join(app.static_folder, "downloads")
+        if not os.path.isfile(os.path.join(downloads_dir, "swapspace.apk")):
+            abort(404)
+        return send_from_directory(
+            downloads_dir,
+            "swapspace.apk",
+            as_attachment=True,
+            download_name="swapspace.apk",
+            mimetype="application/vnd.android.package-archive",
+        )
 
     @app.route("/.well-known/assetlinks.json")
     def assetlinks():

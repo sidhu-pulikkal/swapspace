@@ -4,9 +4,10 @@ SWAPSPACE is a hyperlocal peer-to-peer borrowing web application for students an
 
 ## Download Android App (APK)
 
-Install SWAPSPACE directly on Android phones (Android 7.0+) using the latest release APK hosted on GitHub Releases:
+Install SWAPSPACE directly on Android phones (Android 7.0+):
 
-- **Direct APK Download:** [Download `swapspace.apk`](https://github.com/sidhu-pulikkal/swapspace/releases/latest/download/swapspace.apk)
+- **Direct APK Download (always works):** [Download `swapspace.apk`](https://swapspace-psi.vercel.app/download/swapspace.apk)
+- **GitHub Releases (if repository is Public):** [`swapspace.apk` on GitHub Releases](https://github.com/sidhu-pulikkal/swapspace/releases/latest/download/swapspace.apk)
 - **Live Web App:** https://swapspace-psi.vercel.app/
 
 ### Installing on an Android Phone
@@ -106,7 +107,7 @@ Open `http://127.0.0.1:5000` in your browser. Press `Ctrl+C` in Command Prompt t
   ```
   The signed release APK is written to `android\app\build\outputs\apk\release\app-release.apk` (when `android\keystore\swapspace-release.jks` + `keystore.properties` exist locally). Release keystores and APKs remain gitignored so secrets are never committed.
 - **Publishing the APK download link on GitHub Releases:**
-  Upload your release `swapspace.apk` to GitHub (**Releases -> Draft a new release -> Tag `v1.0.0` -> attach `swapspace.apk` -> Publish release**), or configure the `ANDROID_KEYSTORE_*` repository secrets and push a `v*` tag to trigger `.github/workflows/build-apk.yml`. Once published, `https://github.com/sidhu-pulikkal/swapspace/releases/latest/download/swapspace.apk` always downloads the latest release.
+  Make sure your repository visibility is set to **Public** (GitHub returns `404` for unauthenticated release downloads on Private repositories), then upload `swapspace.apk` under **Releases -> `v1.0.0` -> Edit -> Attach binaries** so `https://github.com/sidhu-pulikkal/swapspace/releases/latest/download/swapspace.apk` works publicly alongside `https://swapspace-psi.vercel.app/download/swapspace.apk`.
 
 ---
 

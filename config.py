@@ -76,8 +76,7 @@ class Config:
         "FC:15:F2:1E:53:E3:E8:EC:9A:0C:46:BD:3A:84:9E:45:76:29:A8:BF:B4:CF:83:D2:7F:D2:D4:B8:36:50:78:FC"
     )
     ANDROID_APK_URL = (
-        os.environ.get("ANDROID_APK_URL", "").strip()
-        or "https://github.com/sidhu-pulikkal/swapspace/releases/latest/download/swapspace.apk"
+        os.environ.get("ANDROID_APK_URL", "").strip() or "/download/swapspace.apk"
     )
 
     # Session cookie and CSRF protection settings.

@@ -33,4 +33,4 @@ android/keystore/
 android/dist/
 *.jks
 *.keystore
-*.apk
+android/**/*.apk
