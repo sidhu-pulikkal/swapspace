@@ -51,6 +51,19 @@ def _strip_text(value):
     return value.strip() if isinstance(value, str) else value
 
 
+def _clean_rupee_text(value):
+    """Normalise typed rupee amounts by removing ₹/Rs prefixes, commas, and spaces."""
+    if not isinstance(value, str):
+        return value
+    cleaned = value.strip()
+    for prefix in ("₹", "rs.", "rs"):
+        if cleaned.lower().startswith(prefix):
+            cleaned = cleaned[len(prefix) :].strip()
+    if cleaned.endswith("/-"):
+        cleaned = cleaned[:-2].strip()
+    return cleaned.replace(",", "")
+
+
 def _check_item_owner_or_admin(item):
     """Abort with HTTP 403 if current_user is neither the item owner nor an admin."""
     if item.owner_id != current_user.id and current_user.role != "admin":
@@ -94,7 +107,7 @@ class ItemForm(FlaskForm):
         filters=[_strip_text],
         validators=[
             DataRequired(message="Describe the item and any borrowing notes."),
-            Length(min=10, max=2000, message="Description must be between 10 and 2000 characters."),
+            Length(min=3, max=2000, message="Description must be between 3 and 2000 characters."),
         ],
     )
     category = SelectField(
@@ -114,12 +127,12 @@ class ItemForm(FlaskForm):
     )
     price_per_day = StringField(
         "Price per day (₹)",
-        filters=[_strip_text],
+        filters=[_clean_rupee_text],
         validators=[Optional()],
     )
     security_deposit = StringField(
         "Security deposit (₹, optional)",
-        filters=[_strip_text],
+        filters=[_clean_rupee_text],
         validators=[Optional()],
     )
     area_label = StringField(
@@ -146,8 +159,8 @@ class ItemForm(FlaskForm):
             raise ValidationError("Title must be at least 3 characters.")
 
     def validate_description(self, field):
-        if len((field.data or "").strip()) < 10:
-            raise ValidationError("Description must be at least 10 characters.")
+        if len((field.data or "").strip()) < 3:
+            raise ValidationError("Description must be at least 3 characters.")
 
     def validate_latitude(self, field):
         try:

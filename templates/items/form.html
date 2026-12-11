@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% from "_macros.html" import form_field %}
+{% from "_macros.html" import error_summary, form_field %}
 
 {% block title %}{{ "Edit item" if item else "List an item" }} — SWAPSPACE{% endblock %}
 
@@ -52,6 +52,7 @@
   {% endif %}
 
   <div class="panel panel--narrow">
+    {{ error_summary(form, extra_errors=photo_errors, extra_anchor="photos", focus_summary=True) }}
     <form
       method="post"
       action="{{ url_for('items.edit', item_id=item.id) if item else url_for('items.create') }}"
@@ -107,6 +108,7 @@
         <p class="form-hint">
           Up to {{ max_photos }} photos total. Accepted: jpg, jpeg, png, webp. Max 3 MB each.
         </p>
+        <p class="form-errors" id="photo-client-warning" role="alert" hidden></p>
         {% if photo_errors %}
           <ul class="form-errors" role="alert">
             {% for err in photo_errors %}
@@ -125,7 +127,7 @@
 
       <div class="map-picker-block">
         <div class="map-picker-block__header">
-          <span class="form-label">Pick approximate item location</span>
+          <span class="form-label">Pick approximate item location <span class="form-required" aria-hidden="true">*</span></span>
         </div>
 
         <div class="area-presets" role="group" aria-label="Quick Mangaluru area presets">
@@ -163,6 +165,12 @@
           {{ form_field(form.longitude, required=True, hint="Up to 6 decimals (e.g. 74.851234).") }}
         </div>
       </div>
+
+      {% if form.errors or photo_errors %}
+        <p class="form-errors section-gap-sm" role="alert">
+          Please check the errors listed at the top before {{ "saving" if item else "publishing" }}.
+        </p>
+      {% endif %}
 
       <div class="form-actions form-actions--row">
         <button type="submit" class="btn btn-primary">

@@ -233,10 +233,16 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  // Focus first invalid field when server validation returned errors, and clear on edit.
+  // Scroll and focus validation errors on load so failed submissions never go unnoticed.
+  var errorSummaryEl = document.querySelector("[data-error-summary]");
   var firstInvalidField = document.querySelector(".form-field--error .form-control");
-  if (firstInvalidField && document.querySelector("[data-error-summary]")) {
-    firstInvalidField.focus();
+  if (errorSummaryEl) {
+    if (errorSummaryEl.getAttribute("data-focus-summary") === "true") {
+      errorSummaryEl.scrollIntoView({ behavior: "auto", block: "center" });
+      errorSummaryEl.focus();
+    } else if (firstInvalidField) {
+      firstInvalidField.focus();
+    }
   }
   document.querySelectorAll(".form-field--error .form-control").forEach(function (ctrl) {
     ctrl.addEventListener("input", function () {
@@ -247,6 +253,33 @@ document.addEventListener("DOMContentLoaded", function () {
       ctrl.setAttribute("aria-invalid", "false");
     }, { once: true });
   });
+
+  // Warn immediately if selected item photos exceed 3 MB each or 4 MB combined.
+  var photoInput = document.getElementById("photos");
+  var photoWarnEl = document.getElementById("photo-client-warning");
+  if (photoInput && photoWarnEl) {
+    photoInput.addEventListener("change", function () {
+      var files = Array.prototype.slice.call(photoInput.files || []);
+      var maxEach = 3 * 1024 * 1024;
+      var maxTotal = 4 * 1024 * 1024;
+      var totalSize = 0;
+      var badMsg = "";
+      files.forEach(function (f) {
+        totalSize += f.size || 0;
+        var lower = (f.name || "").toLowerCase();
+        if (!/\.(jpe?g|png|webp)$/.test(lower)) {
+          badMsg = "Only jpg, jpeg, png, and webp images are supported.";
+        } else if (f.size > maxEach && !badMsg) {
+          badMsg = "One of your selected photos is over 3 MB. Choose a smaller photo.";
+        }
+      });
+      if (!badMsg && totalSize > maxTotal) {
+        badMsg = "Combined photo upload exceeds 4 MB. Upload fewer or smaller photos.";
+      }
+      photoWarnEl.textContent = badMsg;
+      photoWarnEl.hidden = !badMsg;
+    });
+  }
 
   document.querySelectorAll("[data-photo-fallback]").forEach(function (imgEl) {
     imgEl.addEventListener("error", function () {

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% from "_macros.html" import form_field %}
+{% from "_macros.html" import error_summary, form_field %}
 
 {% block title %}Edit profile — SWAPSPACE{% endblock %}
 
@@ -23,6 +23,7 @@
   </div>
 
   <div class="panel panel--narrow">
+    {{ error_summary(form, focus_summary=True) }}
     <form method="post" action="{{ url_for('profile.edit') }}" novalidate>
       {{ form.hidden_tag() }}
 

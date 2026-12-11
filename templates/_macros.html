@@ -83,6 +83,43 @@
 {%- endmacro %}
 
 
+{# Accessible error summary listing invalid form fields and optional extra errors (e.g. photo upload). #}
+{% macro error_summary(form, extra_errors=None, extra_anchor="", focus_summary=False) -%}
+  {%- set extra_list = extra_errors if extra_errors else [] -%}
+  {%- if form.errors or extra_list -%}
+    <div
+      class="error-summary"
+      role="alert"
+      tabindex="-1"
+      data-error-summary
+      {% if focus_summary %}data-focus-summary="true"{% endif %}
+    >
+      <p class="error-summary__title">Please check the highlighted details:</p>
+      <ul class="error-summary__list">
+        {% for field_name, errors in form.errors.items() %}
+          {% if field_name in form and form[field_name].id %}
+            <li>
+              <a href="#{{ form[field_name].id }}">{{ form[field_name].label.text }}</a>: {{ errors[0] }}
+            </li>
+          {% else %}
+            <li>{{ errors[0] }}</li>
+          {% endif %}
+        {% endfor %}
+        {% for err in extra_list %}
+          <li>
+            {% if extra_anchor %}
+              <a href="#{{ extra_anchor }}">Photos</a>: {{ err }}
+            {% else %}
+              {{ err }}
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {%- endif -%}
+{%- endmacro %}
+
+
 {# Reusable item tile for Browse (Milestone 5) and Home recently listed. #}
 {% macro item_tile(item, distance_km=None) -%}
   <article class="item-tile">

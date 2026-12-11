@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% from "_macros.html" import form_field, status_badge with context %}
+{% from "_macros.html" import error_summary, form_field, status_badge with context %}
 
 {% block title %}{{ item.title }} — SWAPSPACE{% endblock %}
 
@@ -180,22 +180,7 @@
           href="{{ url_for('auth.login', next=url_for('items.detail', item_id=item.id)) }}"
         >Log in to request</a>
       {% else %}
-        {% if request_form.errors %}
-          <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
-            <p class="error-summary__title">Please check the highlighted details:</p>
-            <ul class="error-summary__list">
-              {% for field_name, errors in request_form.errors.items() %}
-                {% if field_name in request_form and request_form[field_name].id %}
-                  <li>
-                    <a href="#{{ request_form[field_name].id }}">{{ request_form[field_name].label.text }}</a>: {{ errors[0] }}
-                  </li>
-                {% else %}
-                  <li>{{ errors[0] }}</li>
-                {% endif %}
-              {% endfor %}
-            </ul>
-          </div>
-        {% endif %}
+        {{ error_summary(request_form) }}
 
         <form
           method="post"
