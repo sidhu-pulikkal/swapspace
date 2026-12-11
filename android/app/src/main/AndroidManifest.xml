@@ -30,7 +30,7 @@
             android:name=".SwapspaceLauncherActivity"
             android:alwaysRetainTaskState="true"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTop">
 
             <meta-data
                 android:name="android.support.customtabs.trusted.DEFAULT_URL"

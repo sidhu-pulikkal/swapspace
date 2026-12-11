@@ -1,5 +1,6 @@
 package app.swapspace.mangaluru;
 
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 
@@ -15,6 +16,19 @@ public class SwapspaceLauncherActivity extends LauncherActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
+            Intent relaunch = new Intent(this, SwapspaceLauncherActivity.class);
+            relaunch.setAction(Intent.ACTION_VIEW);
+            relaunch.setData(intent.getData());
+            relaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(relaunch);
+            finish();
+        }
     }
 
     @Override
