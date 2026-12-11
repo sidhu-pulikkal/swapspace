@@ -62,6 +62,11 @@ class Config:
     # Optional Vercel Blob storage token for cloud photo uploads.
     BLOB_READ_WRITE_TOKEN = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
 
+    # Optional Google OAuth 2.0 / OpenID Connect settings for Google sign-in.
+    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+    GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
+
     # Session cookie and CSRF protection settings.
     # Relax strict HTTPS Referer-header check because reverse proxies and privacy
     # browsers can strip Referer even when the signed CSRF token and SameSite cookie are valid.

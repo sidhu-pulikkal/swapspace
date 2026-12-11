@@ -5,6 +5,7 @@ Main Flask application factory and WSGI/Vercel entry point for SWAPSPACE.
 import os
 import threading
 
+from authlib.integrations.flask_client import OAuth
 from flask import Flask, jsonify, render_template, request
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError
@@ -63,6 +64,20 @@ def create_app(config_class=Config):
     db.init_app(app)
     csrf.init_app(app)
     login_manager.init_app(app)
+
+    # Configure Google OAuth 2.0 / OpenID Connect when credentials are set.
+    oauth = OAuth(app)
+    if app.config.get("GOOGLE_CLIENT_ID") and app.config.get("GOOGLE_CLIENT_SECRET"):
+        oauth.register(
+            name="google",
+            client_id=app.config["GOOGLE_CLIENT_ID"],
+            client_secret=app.config["GOOGLE_CLIENT_SECRET"],
+            server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+            client_kwargs={"scope": "openid email profile"},
+        )
+        app.extensions["swapspace_google_oauth"] = oauth.google
+    else:
+        app.extensions["swapspace_google_oauth"] = None
 
     # Register SQLAlchemy models with metadata without connecting until queried.
     with app.app_context():
@@ -137,6 +152,7 @@ def create_app(config_class=Config):
         return {
             "unread_notifications_count": unread_count,
             "app_env": app_env,
+            "google_oauth_enabled": app.extensions.get("swapspace_google_oauth") is not None,
         }
 
     @app.after_request

@@ -25,6 +25,8 @@
       </div>
     </form>
 
+    {% include "auth/_google_option.html" %}
+
     <p class="auth-panel__footer">
       New to SWAPSPACE?
       <a href="{{ url_for('auth.register') }}">Register</a>

@@ -33,6 +33,8 @@
       </div>
     </form>
 
+    {% include "auth/_google_option.html" %}
+
     <p class="auth-panel__footer">
       Already have an account?
       <a href="{{ url_for('auth.login') }}">Log in</a>

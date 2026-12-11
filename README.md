@@ -78,6 +78,7 @@ Open `http://127.0.0.1:5000` in your browser. Press `Ctrl+C` in Command Prompt t
 1. Provision a PostgreSQL database (for example **Neon** or **Prisma Postgres** via Vercel Dashboard -> **Storage / Marketplace**) connected to your Vercel project, or set `DATABASE_URL` to a reachable MySQL 8 / PostgreSQL URL.
 2. Connect a **Vercel Blob** store (`BLOB_READ_WRITE_TOKEN`) so uploaded item photos persist in cloud storage instead of ephemeral server disk.
 3. Ensure Vercel Environment Variables include `APP_ENV=production`, a 32+ character `SECRET_KEY`, `DATABASE_URL` (or `POSTGRES_URL`), and `BLOB_READ_WRITE_TOKEN`, then redeploy. Tables are created automatically on first request if absent, and `/healthz` reports database status.
+4. *(Optional)* To enable **Continue with Google** using real Google accounts: create an OAuth 2.0 Web Client in Google Cloud Console (`APIs & Services` -> `Credentials`), add `https://your-domain/auth/google/callback` (and `http://127.0.0.1:5000/auth/google/callback` for local testing) as Authorized redirect URIs, and add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to Vercel Environment Variables (or `.env`) before redeploying.
 
 ---
 

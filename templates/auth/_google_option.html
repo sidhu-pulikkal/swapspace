@@ -1,0 +1,13 @@
+<div class="auth-divider" role="separator"><span>or</span></div>
+{% if google_oauth_enabled %}
+  <a
+    class="btn btn-secondary btn-block"
+    href="{{ url_for('auth.google_login', next=next_url) if next_url is defined and next_url else url_for('auth.google_login') }}"
+  >
+    Continue with Google
+  </a>
+{% else %}
+  <p class="auth-oauth-note">
+    Google sign-in is disabled until <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> are configured on the server.
+  </p>
+{% endif %}

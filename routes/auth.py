@@ -5,10 +5,13 @@ Every data change uses a POST form protected by a CSRF token, stores passwords
 only as Werkzeug salted hashes, and blocks suspended accounts from logging in.
 """
 
+import secrets
 from urllib.parse import urlparse
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from authlib.integrations.flask_client import OAuthError
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
+import requests
 from flask_wtf import FlaskForm
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -176,10 +179,115 @@ def login():
     return render_template("auth/login.html", form=form, next_url=next_url), status_code
 
 
+def _clean_google_display_name(raw_name, email):
+    """Derive a clean display name (2 to 100 chars) from Google profile claims."""
+    candidate = (raw_name or "").strip()[:100]
+    if len(candidate) >= 2:
+        return candidate
+    prefix = (email.split("@")[0] or "").strip()[:100]
+    if len(prefix) >= 2:
+        return prefix
+    return "SWAPSPACE Member"
+
+
+@auth_bp.route("/google")
+def google_login():
+    """Start real Google OAuth 2.0 / OpenID Connect sign-in."""
+    if current_user.is_authenticated:
+        return redirect(url_for("main.home"))
+
+    google_client = current_app.extensions.get("swapspace_google_oauth")
+    if google_client is None:
+        flash("Google sign-in is not configured on this server yet.", "warning")
+        return redirect(url_for("auth.login"))
+
+    next_url = request.args.get("next") or ""
+    if _is_safe_next_url(next_url):
+        session["oauth_next"] = next_url
+    else:
+        session.pop("oauth_next", None)
+
+    redirect_uri = (
+        current_app.config.get("GOOGLE_REDIRECT_URI")
+        or url_for("auth.google_callback", _external=True)
+    )
+    return google_client.authorize_redirect(redirect_uri, prompt="select_account")
+
+
+@auth_bp.route("/google/callback")
+def google_callback():
+    """Verify Google OIDC response, match or create local account, and sign in."""
+    if current_user.is_authenticated:
+        return redirect(url_for("main.home"))
+
+    google_client = current_app.extensions.get("swapspace_google_oauth")
+    if google_client is None:
+        flash("Google sign-in is not configured on this server yet.", "warning")
+        return redirect(url_for("auth.login"))
+
+    next_url = session.pop("oauth_next", "")
+
+    try:
+        token = google_client.authorize_access_token()
+        userinfo = token.get("userinfo") or google_client.userinfo()
+    except (OAuthError, requests.RequestException):
+        flash("Google sign-in was cancelled or could not be verified. Please try again.", "warning")
+        return redirect(url_for("auth.login"))
+
+    normalized_email = ((userinfo or {}).get("email") or "").strip().lower()
+    email_verified = bool((userinfo or {}).get("email_verified"))
+    if not normalized_email or not email_verified:
+        flash(
+            "Google could not confirm a verified email address for this account.",
+            "danger",
+        )
+        return redirect(url_for("auth.login"))
+
+    user = db.session.execute(
+        db.select(User).where(User.email == normalized_email)
+    ).scalar_one_or_none()
+
+    if user is not None:
+        if user.is_suspended:
+            flash("Your account has been suspended and cannot log in.", "danger")
+            return redirect(url_for("auth.login"))
+        login_user(user)
+        flash("Logged in with Google.", "success")
+    else:
+        display_name = _clean_google_display_name((userinfo or {}).get("name"), normalized_email)
+        # Store an unguessable random hash for OAuth-created accounts since password login is unused.
+        user = User(
+            name=display_name,
+            email=normalized_email,
+            password_hash=generate_password_hash(secrets.token_urlsafe(48)),
+        )
+        db.session.add(user)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            user = db.session.execute(
+                db.select(User).where(User.email == normalized_email)
+            ).scalar_one()
+            if user.is_suspended:
+                flash("Your account has been suspended and cannot log in.", "danger")
+                return redirect(url_for("auth.login"))
+            login_user(user)
+            flash("Logged in with Google.", "success")
+        else:
+            login_user(user)
+            flash("Account created with Google. Welcome to SWAPSPACE.", "success")
+
+    if _is_safe_next_url(next_url):
+        return redirect(next_url)
+    return redirect(url_for("main.home"))
+
+
 @auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
     """End the current user's session via a CSRF-protected POST request."""
+    session.pop("oauth_next", None)
     logout_user()
     flash("You have been logged out.", "info")
     return redirect(url_for("main.home"))
