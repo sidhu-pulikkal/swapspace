@@ -5,6 +5,7 @@ This module loads settings from the .env file so sensitive values like
 SECRET_KEY and DATABASE_URL stay outside source code.
 """
 
+from datetime import timedelta
 import os
 from dotenv import load_dotenv
 
@@ -75,6 +76,11 @@ class Config:
     SESSION_COOKIE_SECURE = (APP_ENV == "production") and (
         bool(os.environ.get("VERCEL")) or os.environ.get("FORCE_HTTPS_COOKIES") == "1"
     )
+    PERMANENT_SESSION_LIFETIME = timedelta(days=30)
+    REMEMBER_COOKIE_DURATION = timedelta(days=30)
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = "Lax"
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
     WTF_CSRF_SSL_STRICT = False
 
     # Upload limits: 3 MB per image (checked in Milestone 4), 16 MB max per HTTP request.

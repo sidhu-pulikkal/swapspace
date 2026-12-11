@@ -5,6 +5,7 @@ Every data change uses a POST form protected by a CSRF token, stores passwords
 only as Werkzeug salted hashes, and blocks suspended accounts from logging in.
 """
 
+from datetime import timedelta
 import secrets
 from urllib.parse import urlparse
 
@@ -15,7 +16,7 @@ import requests
 from flask_wtf import FlaskForm
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
-from wtforms import PasswordField, StringField
+from wtforms import BooleanField, PasswordField, StringField
 from wtforms.validators import DataRequired, Email, EqualTo, Length, ValidationError
 
 from extensions import db
@@ -114,6 +115,21 @@ class LoginForm(FlaskForm):
         ],
         render_kw={"autocomplete": "current-password"},
     )
+    remember_me = BooleanField("Keep me logged in for 30 days", default=True)
+
+
+def _start_user_session(user, remember=True):
+    """Sign the user in, persisting the session for 30 days when remember is enabled."""
+    should_remember = bool(remember)
+    session.permanent = should_remember
+    if should_remember:
+        duration = current_app.config.get("REMEMBER_COOKIE_DURATION", timedelta(days=30))
+        login_user(user, remember=True, duration=duration)
+    else:
+        login_user(user, remember=False)
+        cookie_name = current_app.config.get("REMEMBER_COOKIE_NAME", "remember_token")
+        if cookie_name in request.cookies:
+            session["_remember"] = "clear"
 
 
 @auth_bp.route("/register", methods=["GET", "POST"])
@@ -138,7 +154,7 @@ def register():
             form.email.errors.append("An account with this email address already exists.")
             return render_template("auth/register.html", form=form), 400
 
-        login_user(user)
+        _start_user_session(user, remember=True)
         flash("Account created. Welcome to SWAPSPACE.", "success")
         return redirect(url_for("main.home"))
 
@@ -169,7 +185,7 @@ def login():
             flash("Your account has been suspended and cannot log in.", "danger")
             return render_template("auth/login.html", form=form, next_url=next_url), 403
 
-        login_user(user)
+        _start_user_session(user, remember=bool(form.remember_me.data))
         flash("You are now logged in.", "success")
         if _is_safe_next_url(next_url):
             return redirect(next_url)
@@ -251,7 +267,7 @@ def google_callback():
         if user.is_suspended:
             flash("Your account has been suspended and cannot log in.", "danger")
             return redirect(url_for("auth.login"))
-        login_user(user)
+        _start_user_session(user, remember=True)
         flash("Logged in with Google.", "success")
     else:
         display_name = _clean_google_display_name((userinfo or {}).get("name"), normalized_email)
@@ -272,10 +288,10 @@ def google_callback():
             if user.is_suspended:
                 flash("Your account has been suspended and cannot log in.", "danger")
                 return redirect(url_for("auth.login"))
-            login_user(user)
+            _start_user_session(user, remember=True)
             flash("Logged in with Google.", "success")
         else:
-            login_user(user)
+            _start_user_session(user, remember=True)
             flash("Account created with Google. Welcome to SWAPSPACE.", "success")
 
     if _is_safe_next_url(next_url):
@@ -288,6 +304,7 @@ def google_callback():
 def logout():
     """End the current user's session via a CSRF-protected POST request."""
     session.pop("oauth_next", None)
+    session.permanent = False
     logout_user()
     flash("You have been logged out.", "info")
     return redirect(url_for("main.home"))

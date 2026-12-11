@@ -20,6 +20,13 @@
       {{ form_field(form.email, required=True, placeholder="you@example.com") }}
       {{ form_field(form.password, required=True) }}
 
+      <div class="form-check">
+        {{ form.remember_me(class="form-check__input") }}
+        <label class="form-check__label" for="{{ form.remember_me.id }}">
+          {{ form.remember_me.label.text }}
+        </label>
+      </div>
+
       <div class="form-actions">
         <button type="submit" class="btn btn-primary btn-block">Log in</button>
       </div>

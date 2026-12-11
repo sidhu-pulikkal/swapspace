@@ -6,8 +6,8 @@ import os
 import threading
 
 from authlib.integrations.flask_client import OAuth
-from flask import Flask, jsonify, render_template, request
-from flask_login import current_user
+from flask import Flask, jsonify, render_template, request, session
+from flask_login import current_user, user_loaded_from_cookie
 from flask_wtf.csrf import CSRFError
 from sqlalchemy.pool import NullPool
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -63,6 +63,11 @@ def create_app(config_class=Config):
     db.init_app(app)
     csrf.init_app(app)
     login_manager.init_app(app)
+
+    @user_loaded_from_cookie.connect_via(app)
+    def _mark_restored_session_permanent(sender, user):
+        """Keep sessions restored from the remember-me cookie permanent for 30 days."""
+        session.permanent = True
 
     # Configure Google OAuth 2.0 / OpenID Connect when credentials are set.
     oauth = OAuth(app)
