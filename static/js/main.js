@@ -170,19 +170,7 @@ document.addEventListener("DOMContentLoaded", function () {
       statusEl.classList.toggle("map-status--error", Boolean(isError));
     }
 
-    function updateMarker(lat, lng) {
-      if (!leafletMap || typeof L === "undefined") {
-        return;
-      }
-      if (!leafletMarker) {
-        leafletMarker = L.marker([lat, lng]).addTo(leafletMap);
-      } else {
-        leafletMarker.setLatLng([lat, lng]);
-      }
-      leafletMap.setView([lat, lng], Math.max(leafletMap.getZoom(), 13));
-    }
-
-    function setCoordinates(lat, lng) {
+    function syncInputsFromCoords(lat, lng) {
       var rLat = roundToTwo(lat);
       var rLng = roundToTwo(lng);
       if (latInput) {
@@ -191,8 +179,31 @@ document.addEventListener("DOMContentLoaded", function () {
       if (lngInput) {
         lngInput.value = rLng;
       }
-      updateMarker(parseFloat(rLat), parseFloat(rLng));
       setStatus("Selected approximate coordinates: " + rLat + ", " + rLng, false);
+    }
+
+    function updateMarker(lat, lng, shouldPan) {
+      if (!leafletMap || typeof L === "undefined") {
+        return;
+      }
+      if (!leafletMarker) {
+        leafletMarker = L.marker([lat, lng], { draggable: true }).addTo(leafletMap);
+        leafletMarker.on("dragend", function () {
+          var pos = leafletMarker.getLatLng();
+          syncInputsFromCoords(pos.lat, pos.lng);
+        });
+      } else {
+        leafletMarker.setLatLng([lat, lng]);
+      }
+      if (shouldPan) {
+        leafletMap.setView([lat, lng], Math.max(leafletMap.getZoom(), 13));
+      }
+    }
+
+    function setCoordinates(lat, lng, shouldPan) {
+      syncInputsFromCoords(lat, lng);
+      // Place the pin at the exact clicked/chosen point so it never jumps away from the cursor.
+      updateMarker(lat, lng, Boolean(shouldPan));
     }
 
     function clearCoordinates() {
@@ -222,10 +233,39 @@ document.addEventListener("DOMContentLoaded", function () {
           areaInput.value = presetLabel;
         }
         if (!isNaN(pLat) && !isNaN(pLng)) {
-          setCoordinates(pLat, pLng);
+          setCoordinates(pLat, pLng, true);
         }
       });
     });
+
+    function syncMarkerFromInputs() {
+      if (!latInput || !lngInput) {
+        return;
+      }
+      var iLat = parseFloat(latInput.value);
+      var iLng = parseFloat(lngInput.value);
+      if (
+        !isNaN(iLat) &&
+        !isNaN(iLng) &&
+        iLat >= -90 &&
+        iLat <= 90 &&
+        iLng >= -180 &&
+        iLng <= 180
+      ) {
+        updateMarker(iLat, iLng, true);
+        setStatus(
+          "Selected approximate coordinates: " + roundToTwo(iLat) + ", " + roundToTwo(iLng),
+          false
+        );
+      }
+    }
+
+    if (latInput) {
+      latInput.addEventListener("change", syncMarkerFromInputs);
+    }
+    if (lngInput) {
+      lngInput.addEventListener("change", syncMarkerFromInputs);
+    }
 
     if (typeof L === "undefined") {
       mapEl.innerHTML =
@@ -256,8 +296,21 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       tileLayer.addTo(leafletMap);
 
+      // Recompute Leaflet container dimensions after layout/images settle so clicks map accurately.
+      window.setTimeout(function () {
+        leafletMap.invalidateSize(false);
+      }, 150);
+      window.addEventListener("load", function () {
+        leafletMap.invalidateSize(false);
+      });
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(function () {
+          leafletMap.invalidateSize(false);
+        }).observe(mapEl);
+      }
+
       if (!isNaN(existingLat) && !isNaN(existingLng)) {
-        updateMarker(existingLat, existingLng);
+        updateMarker(existingLat, existingLng, true);
         setStatus(
           "Current approximate coordinates: " + roundToTwo(existingLat) + ", " + roundToTwo(existingLng),
           false
@@ -267,7 +320,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       leafletMap.on("click", function (e) {
-        setCoordinates(e.latlng.lat, e.latlng.lng);
+        setCoordinates(e.latlng.lat, e.latlng.lng, false);
       });
     }
   }
