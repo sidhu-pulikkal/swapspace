@@ -6,7 +6,7 @@ import os
 import threading
 
 from authlib.integrations.flask_client import OAuth
-from flask import Flask, abort, jsonify, render_template, request, send_from_directory, session
+from flask import Flask, abort, jsonify, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user, user_loaded_from_cookie
 from flask_wtf.csrf import CSRFError
 from sqlalchemy.pool import NullPool
@@ -225,6 +225,7 @@ def create_app(config_class=Config):
             "app_env": app_env,
             "google_oauth_enabled": app.extensions.get("swapspace_google_oauth") is not None,
             "android_apk_url": app.config.get("ANDROID_APK_URL") or "",
+            "og_image_url": request.url_root.rstrip("/") + url_for("static", filename="icons/og-share.png"),
         }
 
     @app.after_request

@@ -21,7 +21,14 @@
 
     <div class="pwh-bar pwh-fade">
       <a class="pwh-logo" href="{{ url_for('main.home') }}" {% if is_bone %}tabindex="-1"{% endif %}>
-        SWAPSPACE
+        <img
+          class="pwh-logo-img"
+          src="{{ url_for('static', filename='icons/' ~ ('logo-dark.png' if is_bone else 'logo-light.png')) }}"
+          alt=""
+          width="20"
+          height="20"
+        >
+        <span>SWAPSPACE</span>
       </a>
 
       <nav aria-label="Featured categories">
@@ -221,7 +228,7 @@
     </div>
     <div class="android-app-card__actions">
       <a class="btn btn-primary" href="{{ android_apk_url }}" download="swapspace.apk">Download Android APK</a>
-      <p class="muted-text android-app-card__meta">Android 7.0+ · Signed APK v1.0.0</p>
+      <p class="muted-text android-app-card__meta">Android 7.0+ · Signed APK v1.0.1</p>
     </div>
   </div>
 </section>

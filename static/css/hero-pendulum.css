@@ -60,6 +60,9 @@
 }
 
 .pwh-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 16px;
   line-height: 1;
   letter-spacing: 0.14em;
@@ -67,6 +70,13 @@
   text-transform: uppercase;
   text-decoration: none;
   white-space: nowrap;
+}
+
+.pwh-logo-img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex: none;
 }
 
 .pwh-links {

@@ -211,12 +211,30 @@ a:hover {
 
 .brand {
   display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 6px;
   text-decoration: none;
   min-height: var(--control-height);
   padding: var(--space-2) 0;
   flex-shrink: 0;
+}
+
+.brand__logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .brand {
+    gap: var(--space-2);
+  }
+
+  .brand__logo {
+    width: 24px;
+    height: 24px;
+  }
 }
 
 .brand:hover {
@@ -226,15 +244,15 @@ a:hover {
 .brand__name {
   color: var(--color-primary);
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .brand__area {
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: var(--weight-medium);
 }
 
@@ -242,9 +260,9 @@ a:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: 6px;
   min-height: var(--control-height);
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
   background-color: var(--color-surface);
@@ -253,7 +271,24 @@ a:hover {
   font-size: var(--text-small);
   font-weight: var(--weight-semibold);
   cursor: pointer;
+  flex-shrink: 0;
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+@media (min-width: 480px) {
+  .brand__name {
+    font-size: 18px;
+    letter-spacing: 0.06em;
+  }
+
+  .brand__area {
+    font-size: 13px;
+  }
+
+  .nav-toggle {
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+  }
 }
 
 .nav-toggle:hover {
@@ -2332,6 +2367,9 @@ a:hover {
 }
 
 .footer-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 800;
@@ -2339,6 +2377,13 @@ a:hover {
   text-transform: uppercase;
   color: var(--color-primary);
   margin-bottom: var(--space-2);
+}
+
+.footer-logo__img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .footer-heading {
