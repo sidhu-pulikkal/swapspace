@@ -15,6 +15,7 @@
       <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.users') }}">Users</a>
       <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.items') }}">Items</a>
       <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.reports') }}">Reports</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.support') }}">Support</a>
       <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.audit_log') }}">Audit log</a>
     </div>
   </div>
@@ -35,6 +36,10 @@
     <div class="stat-box">
       <span class="stat-box__label">Open reports</span>
       <strong class="stat-box__value">{{ counts.open_reports }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-box__label">Open support</span>
+      <strong class="stat-box__value">{{ counts.open_support }}</strong>
     </div>
     <div class="stat-box">
       <span class="stat-box__label">Borrow requests</span>

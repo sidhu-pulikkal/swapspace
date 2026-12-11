@@ -92,6 +92,8 @@ REQUEST_STATUSES = (
     "handed_over",
     "returned",
 )
+SUPPORT_CATEGORIES = ("question", "complaint", "bug", "other")
+SUPPORT_STATUSES = ("open", "answered")
 
 
 class User(UserMixin, db.Model):
@@ -148,6 +150,13 @@ class User(UserMixin, db.Model):
     admin_actions = db.relationship(
         "AdminAction",
         back_populates="admin",
+        cascade="all, delete-orphan",
+        lazy="dynamic",
+    )
+    support_messages = db.relationship(
+        "SupportMessage",
+        foreign_keys="SupportMessage.user_id",
+        back_populates="user",
         cascade="all, delete-orphan",
         lazy="dynamic",
     )
@@ -447,3 +456,41 @@ class Notification(db.Model):
 
     def __repr__(self):
         return f"<Notification id={self.id} is_read={self.is_read}>"
+
+
+class SupportMessage(db.Model):
+    """Customer question or complaint submitted to SWAPSPACE admins."""
+
+    __tablename__ = "support_messages"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    category = db.Column(db.String(30), nullable=False, default="question")
+    subject = db.Column(db.String(120), nullable=False)
+    message = db.Column(db.String(1500), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="open", index=True)
+    admin_reply = db.Column(db.String(1500), nullable=True)
+    replied_by_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    replied_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    user = db.relationship("User", foreign_keys=[user_id], back_populates="support_messages")
+    replied_by = db.relationship("User", foreign_keys=[replied_by_id])
+
+    def __repr__(self):
+        return f"<SupportMessage id={self.id} status={self.status}>"

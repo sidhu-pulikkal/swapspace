@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge with context %}
+
+{% block title %}Support #{{ ticket.id }} — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="support-detail-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <p class="muted-text tabular">Support message #{{ ticket.id }}</p>
+      <h1 id="support-detail-heading">{{ ticket.subject }}</h1>
+    </div>
+    <div class="sub-tabs">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('support.index') }}">Back to support</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('borrow.notifications') }}">Alerts</a>
+      {% if current_user.role == 'admin' %}
+        <a class="btn btn-primary btn-sm" href="{{ url_for('admin.support', status='all') }}">Manage in Admin</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="page-header page-header--split">
+      <div class="badge-group">
+        {{ status_badge(category_labels.get(ticket.category, ticket.category)|capitalize, "neutral") }}
+        {% if ticket.status == "answered" %}
+          {{ status_badge("Answered", "success") }}
+        {% else %}
+          {{ status_badge("Open", "warning") }}
+        {% endif %}
+      </div>
+      <p class="muted-text tabular">Sent {{ ticket.created_at|datetime_ist }}</p>
+    </div>
+
+    <div class="support-thread-block">
+      <h2 class="section-subheading">Your message</h2>
+      <p class="support-message-text">{{ ticket.message }}</p>
+    </div>
+
+    <div class="support-thread-block support-thread-block--reply">
+      <h2 class="section-subheading">Admin response</h2>
+      {% if ticket.admin_reply %}
+        <div class="support-reply-box">
+          <p class="support-reply-box__meta tabular">
+            Replied by {{ ticket.replied_by.name if ticket.replied_by else "SWAPSPACE Admin" }}
+            {% if ticket.replied_at %} · {{ ticket.replied_at|datetime_ist }}{% endif %}
+          </p>
+          <p class="support-message-text">{{ ticket.admin_reply }}</p>
+        </div>
+      {% else %}
+        <p class="muted-text">
+          Waiting for an admin response. You will receive a notification in Alerts when an admin replies.
+        </p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

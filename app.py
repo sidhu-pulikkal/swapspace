@@ -21,6 +21,7 @@ from routes.items import items_bp
 from routes.main import main_bp
 from routes.profile import profile_bp
 from routes.reviews import reviews_bp
+from routes.support import support_bp
 from utils import format_date_ist, format_datetime_ist, format_distance_km, format_inr
 
 
@@ -100,6 +101,7 @@ def create_app(config_class=Config):
     app.register_blueprint(items_bp)
     app.register_blueprint(borrow_bp)
     app.register_blueprint(reviews_bp)
+    app.register_blueprint(support_bp)
     app.register_blueprint(admin_bp)
 
     schema_lock = threading.Lock()

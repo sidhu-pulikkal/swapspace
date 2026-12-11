@@ -12,7 +12,8 @@ from flask_login import current_user, login_required
 from sqlalchemy.orm import selectinload
 
 from extensions import db
-from models import AdminAction, BorrowRequest, Item, Notification, Report, User, utc_now
+from models import AdminAction, BorrowRequest, Item, Notification, Report, SUPPORT_CATEGORIES, SupportMessage, User, utc_now
+from routes.support import SUPPORT_CATEGORY_LABELS
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -63,6 +64,10 @@ def dashboard():
         or 0,
         "open_reports": db.session.execute(
             db.select(db.func.count(Report.id)).where(Report.status == "open")
+        ).scalar_one()
+        or 0,
+        "open_support": db.session.execute(
+            db.select(db.func.count(SupportMessage.id)).where(SupportMessage.status == "open")
         ).scalar_one()
         or 0,
         "borrow_requests": db.session.execute(
@@ -281,6 +286,81 @@ def resolve_report(report_id):
 def dismiss_report(report_id):
     """Dismiss an open report without Trust Score penalty."""
     return _close_report(report_id, "dismissed", "dismiss_report")
+
+
+@admin_bp.route("/support")
+@admin_required
+def support():
+    """View and filter customer questions and complaints sent via Support."""
+    status_filter = (request.args.get("status") or "open").strip()
+    category_filter = (request.args.get("category") or "all").strip()
+
+    stmt = db.select(SupportMessage).options(
+        selectinload(SupportMessage.user),
+        selectinload(SupportMessage.replied_by),
+    )
+    if status_filter in ("open", "answered"):
+        stmt = stmt.where(SupportMessage.status == status_filter)
+    else:
+        status_filter = "all"
+
+    if category_filter in SUPPORT_CATEGORIES:
+        stmt = stmt.where(SupportMessage.category == category_filter)
+    else:
+        category_filter = "all"
+
+    stmt = stmt.order_by(SupportMessage.created_at.desc(), SupportMessage.id.desc())
+    tickets = db.session.execute(stmt).scalars().all()
+    return render_template(
+        "admin/support.html",
+        tickets=tickets,
+        status_filter=status_filter,
+        category_filter=category_filter,
+        category_labels=SUPPORT_CATEGORY_LABELS,
+    )
+
+
+@admin_bp.route("/support/<int:ticket_id>/reply", methods=["POST"])
+@admin_required
+def reply_support(ticket_id):
+    """Save an admin response to a support ticket and alert the user in Alerts."""
+    ticket = db.session.get(SupportMessage, ticket_id)
+    if ticket is None:
+        abort(404)
+
+    return_status = (request.form.get("return_status") or "open").strip()
+    if return_status not in ("open", "answered", "all"):
+        return_status = "open"
+
+    reply_text = (request.form.get("admin_reply") or "").strip()
+    if len(reply_text) < 2 or len(reply_text) > 1500:
+        flash("Admin response must be between 2 and 1,500 characters.", "danger")
+        return redirect(url_for("admin.support", status=return_status))
+
+    ticket.admin_reply = reply_text
+    ticket.status = "answered"
+    ticket.replied_by_id = current_user.id
+    ticket.replied_at = utc_now()
+
+    _log_admin_action("reply_support", "support_message", ticket.id, reply_text[:300])
+
+    prefix = f"Support reply on '{ticket.subject[:80]}': "
+    max_preview = max(20, 300 - len(prefix))
+    preview = (
+        reply_text
+        if len(reply_text) <= max_preview
+        else reply_text[: max_preview - 3].rstrip() + "..."
+    )
+    db.session.add(
+        Notification(
+            user_id=ticket.user_id,
+            message=(prefix + preview)[:300],
+            link_url=url_for("support.detail", ticket_id=ticket.id),
+        )
+    )
+    db.session.commit()
+    flash(f"Response sent to {ticket.user.name}. They can open it from Alerts.", "success")
+    return redirect(url_for("admin.support", status=return_status))
 
 
 @admin_bp.route("/audit-log")

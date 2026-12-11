@@ -85,6 +85,13 @@
                 {% endif %}
               </a>
             </li>
+            <li>
+              <a
+                class="nav-link nav-link--outline{% if request.endpoint and request.endpoint.startswith('support.') %} nav-link--active{% endif %}"
+                href="{{ url_for('support.index') }}"
+                {% if request.endpoint and request.endpoint.startswith('support.') %}aria-current="page"{% endif %}
+              >Support</a>
+            </li>
             <li class="nav-item-account">
               <a
                 class="nav-link{% if request.endpoint in ['profile.public_profile', 'profile.edit'] %} nav-link--active{% endif %}"
@@ -110,6 +117,13 @@
           {% else %}
             <li>
               <a class="nav-link" href="{{ url_for('main.home') }}#how-it-works">How it works</a>
+            </li>
+            <li>
+              <a
+                class="nav-link nav-link--outline{% if request.endpoint and request.endpoint.startswith('support.') %} nav-link--active{% endif %}"
+                href="{{ url_for('support.index') }}"
+                {% if request.endpoint and request.endpoint.startswith('support.') %}aria-current="page"{% endif %}
+              >Support</a>
             </li>
             <li class="nav-item-account">
               <span class="nav-guest-pill">Guest</span>
@@ -172,6 +186,7 @@
             <li><a href="{{ url_for('main.home') }}#how-it-works">How it works</a></li>
             <li><a href="{{ url_for('items.create') }}">List an item</a></li>
             <li><a href="{{ url_for('reviews.how_trust_works') }}">How trust works</a></li>
+            <li><a href="{{ url_for('support.index') }}">Support</a></li>
             {% if current_user.is_authenticated %}
               <li><a href="{{ url_for('borrow.my_requests') }}">My requests</a></li>
             {% else %}

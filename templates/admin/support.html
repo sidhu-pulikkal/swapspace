@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state, status_badge with context %}
+
+{% block title %}Admin support — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section admin-section" aria-labelledby="admin-support-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="admin-support-heading">Support queue</h1>
+      <p class="page-subtitle">Read customer questions or complaints and send responses directly to their Alerts.</p>
+    </div>
+    <div class="sub-tabs" role="navigation" aria-label="Admin sections">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.dashboard') }}">Overview</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.users') }}">Users</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.items') }}">Items</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.reports') }}">Reports</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.support') }}" aria-current="page">Support</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.audit_log') }}">Audit log</a>
+    </div>
+  </div>
+
+  <form class="admin-filter-bar" method="get" action="{{ url_for('admin.support') }}">
+    <div class="filter-bar__field">
+      <label class="form-label" for="admin-support-category">Topic</label>
+      <select id="admin-support-category" name="category" class="form-control">
+        <option value="all" {% if category_filter == 'all' %}selected{% endif %}>All topics</option>
+        {% for key, label in category_labels.items() %}
+          <option value="{{ key }}" {% if category_filter == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-bar__field">
+      <label class="form-label" for="admin-support-status">Status</label>
+      <select id="admin-support-status" name="status" class="form-control">
+        <option value="open" {% if status_filter == 'open' %}selected{% endif %}>Open (needs reply)</option>
+        <option value="answered" {% if status_filter == 'answered' %}selected{% endif %}>Answered</option>
+        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All</option>
+      </select>
+    </div>
+    <div class="filter-bar__actions">
+      <button type="submit" class="btn btn-primary">Filter</button>
+    </div>
+  </form>
+
+  {% if tickets %}
+    <div class="stack-list">
+      {% for ticket in tickets %}
+        <article class="panel support-card">
+          <div class="page-header page-header--split">
+            <div>
+              <h2 class="section-subheading section-title--flush">
+                Support #{{ ticket.id }} — {{ ticket.subject }}
+              </h2>
+              <p class="muted-text tabular">
+                Sent {{ ticket.created_at|datetime_ist }} by
+                <a href="{{ url_for('profile.public_profile', user_id=ticket.user.id) }}">{{ ticket.user.name }}</a>
+                ({{ ticket.user.email }})
+              </p>
+            </div>
+            <div class="badge-group">
+              {{ status_badge(category_labels.get(ticket.category, ticket.category)|capitalize, "neutral") }}
+              {% if ticket.status == "answered" %}
+                {{ status_badge("Answered", "success") }}
+              {% else %}
+                {{ status_badge("Open", "warning") }}
+              {% endif %}
+            </div>
+          </div>
+
+          <p class="support-message-text section-gap-sm">{{ ticket.message }}</p>
+
+          {% if ticket.admin_reply %}
+            <div class="support-reply-box section-gap-sm">
+              <p class="support-reply-box__meta tabular">
+                Last response by {{ ticket.replied_by.name if ticket.replied_by else "Admin" }}
+                {% if ticket.replied_at %} · {{ ticket.replied_at|datetime_ist }}{% endif %}
+              </p>
+              <p class="support-message-text">{{ ticket.admin_reply }}</p>
+            </div>
+          {% endif %}
+
+          <form method="post" action="{{ url_for('admin.reply_support', ticket_id=ticket.id) }}" class="section-gap-sm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="return_status" value="{{ status_filter }}">
+            <div class="form-field">
+              <label class="form-label" for="admin-reply-{{ ticket.id }}">
+                {% if ticket.admin_reply %}Send updated response{% else %}Write response to customer{% endif %}
+              </label>
+              <textarea
+                id="admin-reply-{{ ticket.id }}"
+                name="admin_reply"
+                rows="3"
+                maxlength="1500"
+                required
+                class="form-control form-textarea"
+                placeholder="Write a clear response. The customer will receive it in Alerts..."
+              ></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">
+              {% if ticket.admin_reply %}Update response{% else %}Send response{% endif %}
+            </button>
+          </form>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    {{ empty_state(
+      "No support messages in this view",
+      "When users send a question or complaint from Support, it will appear here."
+    ) }}
+  {% endif %}
+</section>
+{% endblock %}

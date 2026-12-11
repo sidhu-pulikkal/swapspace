@@ -8,14 +8,17 @@
   <div class="page-header page-header--split">
     <div>
       <h1 id="notifications-heading">Notifications</h1>
-      <p class="page-subtitle">In-app updates about your borrow requests and listings.</p>
+      <p class="page-subtitle">In-app updates about your borrow requests, listings, and support responses.</p>
     </div>
-    {% if notifications|selectattr("is_read", "equalto", false)|list %}
-      <form method="post" action="{{ url_for('borrow.mark_all_notifications_read') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="btn btn-secondary btn-sm">Mark all as read</button>
-      </form>
-    {% endif %}
+    <div class="sub-tabs">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('support.index') }}">Support</a>
+      {% if notifications|selectattr("is_read", "equalto", false)|list %}
+        <form method="post" action="{{ url_for('borrow.mark_all_notifications_read') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-secondary btn-sm">Mark all as read</button>
+        </form>
+      {% endif %}
+    </div>
   </div>
 
   {% if notifications %}

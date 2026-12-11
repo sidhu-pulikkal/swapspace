@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state, error_summary, form_field, status_badge with context %}
+
+{% block title %}Support — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section" aria-labelledby="support-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="support-heading">Support</h1>
+      <p class="page-subtitle">
+        Ask a question or report a complaint to the SWAPSPACE admin team. When an admin responds, you will get an alert in Alerts.
+      </p>
+    </div>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('borrow.notifications') }}">Go to Alerts</a>
+  </div>
+
+  <div class="support-layout">
+    <div class="panel">
+      <h2 class="section-subheading">Send a question or complaint</h2>
+      <p class="muted-text section-gap-sm">
+        Share clear details about your issue, item, or borrow request so an admin can reply quickly.
+      </p>
+
+      <form method="post" action="{{ url_for('support.index') }}" novalidate>
+        {{ form.hidden_tag() }}
+        {{ error_summary(form, focus_summary=True) }}
+
+        {{ form_field(form.category, required=True) }}
+        {{ form_field(
+          form.subject,
+          required=True,
+          placeholder="For example, Borrow request help or item complaint"
+        ) }}
+        {{ form_field(
+          form.message,
+          required=True,
+          rows=5,
+          hint="5 to 1,500 characters. Never enter passwords or card details.",
+          placeholder="Describe your question or complaint in plain detail..."
+        ) }}
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Send to support</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="support-history">
+      <h2 class="section-subheading">Your support messages</h2>
+
+      {% if tickets %}
+        <div class="stack-list">
+          {% for ticket in tickets %}
+            <article class="panel support-card">
+              <div class="page-header page-header--split">
+                <div>
+                  <h3 class="support-card__title">
+                    <a href="{{ url_for('support.detail', ticket_id=ticket.id) }}">
+                      #{{ ticket.id }} — {{ ticket.subject }}
+                    </a>
+                  </h3>
+                  <p class="muted-text tabular">
+                    Sent {{ ticket.created_at|datetime_ist }}
+                  </p>
+                </div>
+                <div class="badge-group">
+                  {{ status_badge(category_labels.get(ticket.category, ticket.category)|capitalize, "neutral") }}
+                  {% if ticket.status == "answered" %}
+                    {{ status_badge("Answered", "success") }}
+                  {% else %}
+                    {{ status_badge("Open", "warning") }}
+                  {% endif %}
+                </div>
+              </div>
+
+              <p class="support-message-text">{{ ticket.message }}</p>
+
+              {% if ticket.admin_reply %}
+                <div class="support-reply-box">
+                  <p class="support-reply-box__meta tabular">
+                    Admin response · {{ ticket.replied_at|datetime_ist if ticket.replied_at else "" }}
+                  </p>
+                  <p class="support-message-text">{{ ticket.admin_reply }}</p>
+                </div>
+              {% endif %}
+
+              <div class="support-card__actions">
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('support.detail', ticket_id=ticket.id) }}">
+                  Open message
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        {{ empty_state(
+          "No support messages yet",
+          "Use the form on this page whenever you have a question or complaint for an admin."
+        ) }}
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
