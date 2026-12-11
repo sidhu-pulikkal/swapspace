@@ -142,42 +142,25 @@
 {% endblock %}
 
 {% block content %}
-<section class="section" id="how-it-works" aria-labelledby="how-it-works-heading">
-  <h2 class="section__title" id="how-it-works-heading">How it works</h2>
-  <ol class="steps-list">
-    <li class="steps-list__item">
-      <span class="steps-list__num tabular" aria-hidden="true">1</span>
-      <div class="steps-list__content">
-        <h3 class="steps-list__title">Find an item nearby</h3>
-        <p class="steps-list__desc">
-          Filter active listings by category, free or paid daily rate, and approximate distance in kilometres from your area.
-        </p>
-      </div>
-    </li>
-    <li class="steps-list__item">
-      <span class="steps-list__num tabular" aria-hidden="true">2</span>
-      <div class="steps-list__content">
-        <h3 class="steps-list__title">Send a borrow request</h3>
-        <p class="steps-list__desc">
-          Choose start and end dates (up to 7 days) and write a short note to the owner. Phone numbers stay private unless the owner approves.
-        </p>
-      </div>
-    </li>
-    <li class="steps-list__item">
-      <span class="steps-list__num tabular" aria-hidden="true">3</span>
-      <div class="steps-list__content">
-        <h3 class="steps-list__title">Hand over, return and review</h3>
-        <p class="steps-list__desc">
-          Meet locally to hand over the item, mark it returned on time, and leave a rating so neighbours build a reliable track record.
-        </p>
-      </div>
-    </li>
-  </ol>
-</section>
+<nav class="shelf-strip" aria-label="Browse by category">
+  <span class="shelf-strip__label">Browse by shelf</span>
+  <div class="shelf-strip__pills">
+    <a class="shelf-pill" href="{{ url_for('items.browse') }}">All items</a>
+    <a class="shelf-pill" href="{{ url_for('items.browse', category='Tools') }}">Tools</a>
+    <a class="shelf-pill" href="{{ url_for('items.browse', category='Electronics') }}">Electronics</a>
+    <a class="shelf-pill" href="{{ url_for('items.browse', category='Books') }}">Books</a>
+    <a class="shelf-pill" href="{{ url_for('items.browse', category='Sports') }}">Sports</a>
+    <a class="shelf-pill" href="{{ url_for('items.browse', category='Household') }}">Household</a>
+    <a class="shelf-pill" href="{{ url_for('items.browse', category='Camping') }}">Camping</a>
+  </div>
+</nav>
 
 <section class="section" aria-labelledby="recently-listed-heading">
   <div class="page-header page-header--split">
-    <h2 class="section__title section__title--flush" id="recently-listed-heading">Recently listed</h2>
+    <div class="section__header">
+      <p class="section__kicker">Available nearby</p>
+      <h2 class="section__title section__title--flush" id="recently-listed-heading">Recently listed</h2>
+    </div>
     <a class="btn btn-secondary btn-sm" href="{{ url_for('items.browse') }}">View all items</a>
   </div>
 
@@ -195,6 +178,36 @@
       url_for("items.create")
     ) }}
   {% endif %}
+</section>
+
+<section class="section" id="how-it-works" aria-labelledby="how-it-works-heading">
+  <div class="section__header">
+    <p class="section__kicker">Borrow and return</p>
+    <h2 class="section__title" id="how-it-works-heading">How it works</h2>
+  </div>
+  <ol class="steps-grid">
+    <li class="step-card">
+      <span class="step-card__num tabular" aria-hidden="true">01</span>
+      <h3 class="step-card__title">Find an item nearby</h3>
+      <p class="step-card__desc">
+        Filter active listings by category, free or paid daily rate, and approximate distance in kilometres from your area.
+      </p>
+    </li>
+    <li class="step-card">
+      <span class="step-card__num tabular" aria-hidden="true">02</span>
+      <h3 class="step-card__title">Send a borrow request</h3>
+      <p class="step-card__desc">
+        Choose start and end dates (up to 7 days) and write a short note to the owner. Phone numbers stay private unless approved.
+      </p>
+    </li>
+    <li class="step-card">
+      <span class="step-card__num tabular" aria-hidden="true">03</span>
+      <h3 class="step-card__title">Hand over, return and review</h3>
+      <p class="step-card__desc">
+        Meet locally to hand over the item, mark it returned on time, and leave a rating so neighbours build a reliable record.
+      </p>
+    </li>
+  </ol>
 </section>
 {% endblock %}
 

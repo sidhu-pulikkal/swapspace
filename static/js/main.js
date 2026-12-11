@@ -127,11 +127,91 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         thumbBtns.forEach(function (other) {
           other.classList.remove("is-selected");
+          other.setAttribute("aria-pressed", "false");
         });
         btn.classList.add("is-selected");
+        btn.setAttribute("aria-pressed", "true");
       });
     });
   }
+
+  // Live borrow duration and estimated share helper on item detail page.
+  var borrowForm = document.querySelector("[data-borrow-calc]");
+  if (borrowForm) {
+    var startInput = borrowForm.querySelector("#start_date");
+    var endInput = borrowForm.querySelector("#end_date");
+    var daysEl = borrowForm.querySelector("[data-calc-days]");
+    var totalEl = borrowForm.querySelector("[data-calc-total]");
+    var statusCalcEl = borrowForm.querySelector("[data-calc-status]");
+    var modeVal = borrowForm.getAttribute("data-mode") || "free";
+    var rateVal = parseInt(borrowForm.getAttribute("data-rate") || "0", 10) || 0;
+
+    function formatInrClient(amount) {
+      return "\u20B9" + amount.toLocaleString("en-IN");
+    }
+
+    function updateBorrowEstimate() {
+      if (!startInput || !endInput || !daysEl || !totalEl) {
+        return;
+      }
+      var sRaw = startInput.value;
+      var eRaw = endInput.value;
+      if (!sRaw || !eRaw) {
+        daysEl.textContent = "Select start and end dates";
+        totalEl.textContent = modeVal === "free" ? "Free" : formatInrClient(rateVal) + " / day";
+        if (statusCalcEl) {
+          statusCalcEl.hidden = true;
+          statusCalcEl.textContent = "";
+        }
+        return;
+      }
+      var sDate = new Date(sRaw + "T00:00:00");
+      var eDate = new Date(eRaw + "T00:00:00");
+      if (isNaN(sDate.getTime()) || isNaN(eDate.getTime())) {
+        return;
+      }
+      var diffDays = Math.round((eDate.getTime() - sDate.getTime()) / 86400000) + 1;
+      if (diffDays <= 0) {
+        daysEl.textContent = "End date must be on or after start date";
+        totalEl.textContent = modeVal === "free" ? "Free" : formatInrClient(rateVal) + " / day";
+        if (statusCalcEl) {
+          statusCalcEl.textContent = "Choose an end date on or after the start date.";
+          statusCalcEl.hidden = false;
+        }
+        return;
+      }
+      daysEl.textContent = diffDays + (diffDays === 1 ? " day" : " days");
+      if (diffDays > 7 && statusCalcEl) {
+        statusCalcEl.textContent = "Borrow requests can be for at most 7 days.";
+        statusCalcEl.hidden = false;
+      } else if (statusCalcEl) {
+        statusCalcEl.hidden = true;
+        statusCalcEl.textContent = "";
+      }
+      totalEl.textContent = modeVal === "free" ? "Free" : formatInrClient(diffDays * rateVal);
+    }
+
+    if (startInput && endInput) {
+      startInput.addEventListener("change", updateBorrowEstimate);
+      endInput.addEventListener("change", updateBorrowEstimate);
+      updateBorrowEstimate();
+    }
+  }
+
+  // Focus first invalid field when server validation returned errors, and clear on edit.
+  var firstInvalidField = document.querySelector(".form-field--error .form-control");
+  if (firstInvalidField && document.querySelector("[data-error-summary]")) {
+    firstInvalidField.focus();
+  }
+  document.querySelectorAll(".form-field--error .form-control").forEach(function (ctrl) {
+    ctrl.addEventListener("input", function () {
+      var wrapper = ctrl.closest(".form-field");
+      if (wrapper) {
+        wrapper.classList.remove("form-field--error");
+      }
+      ctrl.setAttribute("aria-invalid", "false");
+    }, { once: true });
+  });
 
   document.querySelectorAll("[data-photo-fallback]").forEach(function (imgEl) {
     imgEl.addEventListener("error", function () {

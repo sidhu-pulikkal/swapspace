@@ -6,6 +6,13 @@
 
 {% block content %}
 <div class="breadcrumb-row">
+  <nav class="breadcrumb-trail" aria-label="Breadcrumb">
+    <a href="{{ url_for('items.browse') }}">Browse</a>
+    <span aria-hidden="true">/</span>
+    <a href="{{ url_for('items.browse', category=item.category) }}">{{ item.category }}</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ item.title }}</span>
+  </nav>
   <a class="inline-icon-text" href="{{ url_for('items.browse') }}">
     {{ icon("arrow-left") }}
     <span>Back to browse</span>
@@ -20,7 +27,7 @@
       </div>
     {% endif %}
 
-    <div class="detail-gallery">
+    <div class="detail-gallery{% if item.images|length > 1 %} detail-gallery--with-thumbs{% endif %}">
       {% if item.images %}
         <div class="detail-gallery__primary">
           <img
@@ -40,6 +47,7 @@
                 data-gallery-thumb
                 data-full-src="{{ img.url }}"
                 aria-label="View photo {{ loop.index }}"
+                aria-pressed="{{ 'true' if loop.first else 'false' }}"
               >
                 <img
                   src="{{ img.url }}"
@@ -130,6 +138,28 @@
   <aside class="detail-sidebar" id="request-panel" aria-labelledby="request-panel-heading">
     <div class="panel">
       <h2 class="section-subheading" id="request-panel-heading">Borrow this item</h2>
+
+      <div class="borrow-item-mini">
+        <div class="borrow-item-mini__thumb">
+          {% if item.primary_image_url %}
+            <img src="{{ item.primary_image_url }}" alt="">
+          {% else %}
+            <span>No photo</span>
+          {% endif %}
+        </div>
+        <div class="borrow-item-mini__meta">
+          <p class="borrow-item-mini__title">{{ item.title }}</p>
+          <p class="borrow-item-mini__rate tabular">
+            {% if item.mode == "free" %}
+              Free to borrow
+            {% else %}
+              {{ item.price_per_day|inr }} per day
+            {% endif %}
+            · {{ item.area_label }}
+          </p>
+        </div>
+      </div>
+
       {% if is_owner %}
         <p class="muted-text section-gap-sm">This is your own listing.</p>
         <a class="btn btn-secondary btn-block" href="{{ url_for('items.edit', item_id=item.id) }}">Edit item</a>
@@ -144,15 +174,83 @@
           href="{{ url_for('auth.login', next=url_for('items.detail', item_id=item.id)) }}"
         >Log in to request</a>
       {% else %}
-        <form method="post" action="{{ url_for('borrow.create_request', item_id=item.id) }}" novalidate>
+        {% if request_form.errors %}
+          <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+            <p class="error-summary__title">Please check the highlighted details:</p>
+            <ul class="error-summary__list">
+              {% for field_name, errors in request_form.errors.items() %}
+                {% if field_name in request_form and request_form[field_name].id %}
+                  <li>
+                    <a href="#{{ request_form[field_name].id }}">{{ request_form[field_name].label.text }}</a>: {{ errors[0] }}
+                  </li>
+                {% else %}
+                  <li>{{ errors[0] }}</li>
+                {% endif %}
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <form
+          method="post"
+          action="{{ url_for('borrow.create_request', item_id=item.id) }}"
+          data-borrow-calc
+          data-mode="{{ item.mode }}"
+          data-rate="{{ item.price_per_day or 0 }}"
+          novalidate
+        >
           {{ request_form.hidden_tag() }}
-          {{ form_field(request_form.start_date, required=True) }}
-          {{ form_field(request_form.end_date, required=True, hint="Up to 7 days inclusive.") }}
-          {{ form_field(
-            request_form.message,
-            hint="Up to 300 characters. Explain when and why you need it.",
-            rows=3
-          ) }}
+
+          <fieldset class="form-fieldset">
+            <legend class="form-fieldset__legend">Borrow dates</legend>
+            {{ form_field(request_form.start_date, required=True) }}
+            {{ form_field(request_form.end_date, required=True, hint="Up to 7 days inclusive.") }}
+          </fieldset>
+
+          <fieldset class="form-fieldset">
+            <legend class="form-fieldset__legend">Note to owner</legend>
+            {{ form_field(
+              request_form.message,
+              hint="Up to 300 characters. Explain when and why you need it.",
+              rows=3
+            ) }}
+          </fieldset>
+
+          <div class="borrow-summary" aria-live="polite">
+            <div class="borrow-summary__row">
+              <span>Rate</span>
+              <span class="tabular">
+                {% if item.mode == "free" %}
+                  Free
+                {% else %}
+                  {{ item.price_per_day|inr }} per day
+                {% endif %}
+              </span>
+            </div>
+            <div class="borrow-summary__row">
+              <span>Duration</span>
+              <span class="tabular" data-calc-days>Select start and end dates</span>
+            </div>
+            <p class="borrow-summary__warn" data-calc-status hidden></p>
+            <div class="borrow-summary__total">
+              <span>Estimated share</span>
+              <span class="tabular" data-calc-total>
+                {% if item.mode == "free" %}
+                  Free
+                {% else %}
+                  {{ item.price_per_day|inr }} / day
+                {% endif %}
+              </span>
+            </div>
+            <p class="borrow-summary__note">
+              {% if item.mode == "free" %}
+                Peer-to-peer borrowing with no fee. Phone numbers stay hidden until the owner approves.
+              {% else %}
+                Settled directly with the owner at handover. SWAPSPACE holds no payments or deposits.
+              {% endif %}
+            </p>
+          </div>
+
           <div class="form-actions">
             <button type="submit" class="btn btn-primary btn-block">Send borrow request</button>
           </div>

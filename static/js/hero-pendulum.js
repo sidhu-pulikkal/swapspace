@@ -153,7 +153,7 @@ document.addEventListener("DOMContentLoaded", function () {
     return -((g + ay) * Math.sin(s.a2) + ax * Math.cos(s.a2)) / l2 - c2 * (s.w2 - s.w1);
   }
 
-  function stepSwing(s, torque, dragTo) {
+  function stepSwing(s, torque, dragTo, limAngle) {
     var dt = SWING.dt;
     var acc1;
     var acc2;
@@ -172,10 +172,10 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     s.w1 += acc1 * dt;
     s.w2 += acc2 * dt;
-    var lim = 1.25;
-    if (s.a1 > lim && s.w1 > 0) s.w1 *= 0.9;
-    if (s.a1 < -lim && s.w1 < 0) s.w1 *= 0.9;
-    s.a1 += s.w1 * dt;
+    var lim = Math.min(1.25, limAngle || 1.25);
+    if (s.a1 > lim && s.w1 > 0) s.w1 = -Math.abs(s.w1) * 0.25;
+    if (s.a1 < -lim && s.w1 < 0) s.w1 = Math.abs(s.w1) * 0.25;
+    s.a1 = Math.max(-lim, Math.min(lim, s.a1 + s.w1 * dt));
     s.a2 += s.w2 * dt;
   }
 
@@ -283,12 +283,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function geo(w, h, reduced) {
     var px = reduced ? Math.max(16, Math.min(48, w * 0.034)) * 0.5 : w / 2;
-    var anchorRatio = w < 520 ? 0.6 : 0.65;
-    var base = Math.max(0.72 * h, Math.min(1.9 * h, 1.25 * w));
+    var anchorRatio = w < 520 ? 0.58 : 0.65;
+    var base = Math.max(w < 900 ? 1.1 * h : 0.72 * h, Math.min(1.9 * h, 1.25 * w));
     var py = Math.min(anchorRatio * h - base, -(w / 2) / Math.tan(0.72));
     var L = anchorRatio * h - py;
     var charmSize = Math.max(54, Math.min(104, h * 0.1, w * 0.16));
-    return { L: L, p: [px, py], charm: charmSize };
+    var maxHalf = Math.max(48, w / 2 - charmSize / 2 - 16);
+    var maxAngle = Math.asin(Math.min(0.92, maxHalf / L));
+    return { L: L, p: [px, py], charm: charmSize, maxAngle: maxAngle };
   }
 
   function renderHeadline(el, text, fontSizePx, animateInitial) {
@@ -383,7 +385,15 @@ document.addEventListener("DOMContentLoaded", function () {
     headR.style.fontSize = state.fit.q[qIdx].toFixed(2) + "px";
     headL.style.fontSize = state.fit.a[aIdx].toFixed(2) + "px";
 
-    var cs = geo(w, h, state.reduced).charm;
+    var gInfo = geo(w, h, state.reduced);
+    var cs = gInfo.charm;
+    if (!state.reduced) {
+      var safeStart = gInfo.maxAngle * 0.9;
+      if (state.s.a1 > safeStart) state.s.a1 = safeStart;
+      if (state.s.a1 < -safeStart) state.s.a1 = -safeStart;
+      if (state.s.a2 > safeStart) state.s.a2 = safeStart;
+      if (state.s.a2 < -safeStart) state.s.a2 = -safeStart;
+    }
     boxEl.style.width = cs + "px";
     boxEl.style.height = (cs * 1.2167).toFixed(2) + "px";
     charmBtn.style.width = cs + "px";
@@ -450,9 +460,9 @@ document.addEventListener("DOMContentLoaded", function () {
   charmBtn.addEventListener("pointermove", function (e) {
     var d = state.drag;
     if (!d || d.id !== e.pointerId) return;
-    var p = geo(state.w, state.h, state.reduced).p;
+    var gDrag = geo(state.w, state.h, state.reduced);
     var q = localPoint(e);
-    var a = Math.max(-1.2, Math.min(1.2, angleFrom(p, q)));
+    var a = Math.max(-gDrag.maxAngle, Math.min(gDrag.maxAngle, angleFrom(gDrag.p, q)));
     d.to = a;
     d.moved = Math.max(d.moved, Math.hypot(q[0] - d.x0, q[1] - d.y0));
     var now = performance.now();
@@ -540,24 +550,28 @@ document.addEventListener("DOMContentLoaded", function () {
     var cx = w / 2;
     var cy = h * 0.4;
     var zone = spanOf(p, cx - f.w / 2, cy - f.h / 2, cx + f.w / 2, cy + f.h / 2);
-    var copyAmp = Math.max(-zone[0], zone[1]) + 0.06;
+    var flipSpan = [
+      Math.max(zone[0], -gInfo.maxAngle * 0.85),
+      Math.min(zone[1], gInfo.maxAngle * 0.85)
+    ];
+    var copyAmp = Math.min(gInfo.maxAngle * 0.92, Math.max(-flipSpan[0], flipSpan[1]) + 0.03);
     var idle = now - state.lastUser > 3200 && !state.drag;
     var torque = 0;
     if (!state.reduced && !state.drag && state.autoplay && idle && t > 1.6) {
-      torque = pumpTorque(s, Math.min(1.05, copyAmp + 0.03));
+      torque = pumpTorque(s, copyAmp);
     }
 
     acc += dtw;
     var steps = 0;
     while (acc >= SWING.dt && steps < 40) {
-      stepSwing(s, torque, state.drag ? state.drag.to : null);
+      stepSwing(s, torque, state.drag ? state.drag.to : null, gInfo.maxAngle);
       acc -= SWING.dt;
       steps++;
     }
     if (steps >= 40) acc = 0;
 
     var a = s.a1;
-    var hid = hiddenSide(a, zone);
+    var hid = hiddenSide(a, flipSpan);
     var changed = false;
     if (hid === "L") {
       if (state.armed.L) {

@@ -7,17 +7,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}SWAPSPACE{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
-
-  {% if app_env != "production" %}
-    <div class="prototype-banner" role="note">
-      Prototype - test data only
-    </div>
-  {% endif %}
 
   <header class="site-header">
     <div class="container header-inner">
@@ -88,7 +85,7 @@
                 {% endif %}
               </a>
             </li>
-            <li>
+            <li class="nav-item-account">
               <a
                 class="nav-link{% if request.endpoint in ['profile.public_profile', 'profile.edit'] %} nav-link--active{% endif %}"
                 href="{{ url_for('profile.public_profile', user_id=current_user.id) }}"
@@ -114,6 +111,9 @@
             <li>
               <a class="nav-link" href="{{ url_for('main.home') }}#how-it-works">How it works</a>
             </li>
+            <li class="nav-item-account">
+              <span class="nav-guest-pill">Guest</span>
+            </li>
             <li>
               <a
                 class="nav-link{% if request.endpoint == 'auth.login' %} nav-link--active{% endif %}"
@@ -123,7 +123,7 @@
             </li>
             <li>
               <a
-                class="nav-link{% if request.endpoint == 'auth.register' %} nav-link--active{% endif %}"
+                class="nav-link nav-link--pill{% if request.endpoint == 'auth.register' %} nav-link--active{% endif %}"
                 href="{{ url_for('auth.register') }}"
                 {% if request.endpoint == 'auth.register' %}aria-current="page"{% endif %}
               >Register</a>
@@ -145,15 +145,42 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <p class="footer-text">
-        <strong>SWAPSPACE</strong> — Hyperlocal peer-to-peer borrowing in Mangaluru.
-      </p>
-      {% if app_env == "production" %}
-        <p class="footer-meta">Arrange item handovers safely in familiar campus or public spaces.</p>
-      {% else %}
-        <p class="footer-meta">Prototype - test data only. Runs locally on 127.0.0.1.</p>
-      {% endif %}
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand-col">
+          <p class="footer-logo">SWAPSPACE</p>
+          <p class="footer-text">
+            Hyperlocal peer-to-peer borrowing in Mangaluru. Borrow tools, books, electronics, and sports gear from neighbours nearby.
+          </p>
+          <p class="footer-meta">Arrange item handovers safely in familiar campus or public spaces.</p>
+        </div>
+
+        <nav class="footer-col" aria-label="Browse categories">
+          <h2 class="footer-heading">Browse shelves</h2>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('items.browse') }}">All active items</a></li>
+            <li><a href="{{ url_for('items.browse', category='Tools') }}">Tools</a></li>
+            <li><a href="{{ url_for('items.browse', category='Electronics') }}">Electronics</a></li>
+            <li><a href="{{ url_for('items.browse', category='Books') }}">Books</a></li>
+            <li><a href="{{ url_for('items.browse', category='Sports') }}">Sports</a></li>
+          </ul>
+        </nav>
+
+        <nav class="footer-col" aria-label="Account and guidance">
+          <h2 class="footer-heading">SWAPSPACE</h2>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('main.home') }}#how-it-works">How it works</a></li>
+            <li><a href="{{ url_for('items.create') }}">List an item</a></li>
+            <li><a href="{{ url_for('reviews.how_trust_works') }}">How trust works</a></li>
+            {% if current_user.is_authenticated %}
+              <li><a href="{{ url_for('borrow.my_requests') }}">My requests</a></li>
+            {% else %}
+              <li><a href="{{ url_for('auth.login') }}">Log in</a></li>
+              <li><a href="{{ url_for('auth.register') }}">Register</a></li>
+            {% endif %}
+          </ul>
+        </nav>
+      </div>
     </div>
   </footer>
 
