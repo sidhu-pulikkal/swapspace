@@ -18,19 +18,46 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
+def _upgrade_coord_precision(inspector, table_name, dialect_name):
+    """Widen legacy 2-decimal coordinate columns to 6 decimals on Postgres/MySQL."""
+    if not inspector.has_table(table_name):
+        return
+    cols_by_name = {col["name"]: col for col in inspector.get_columns(table_name)}
+    specs = (
+        ("latitude", "NUMERIC(8, 6)", table_name == "users"),
+        ("longitude", "NUMERIC(9, 6)", table_name == "users"),
+    )
+    for col_name, target_type, is_nullable in specs:
+        col = cols_by_name.get(col_name)
+        if not col:
+            continue
+        if getattr(col.get("type"), "scale", None) == 6:
+            continue
+        if dialect_name == "postgresql":
+            ddl = f"ALTER TABLE {table_name} ALTER COLUMN {col_name} TYPE {target_type}"
+        elif dialect_name.startswith("mysql"):
+            null_sql = "NULL" if is_nullable else "NOT NULL"
+            ddl = f"ALTER TABLE {table_name} MODIFY COLUMN {col_name} {target_type} {null_sql}"
+        else:
+            continue
+        with db.engine.begin() as conn:
+            conn.execute(text(ddl))
+
+
 def ensure_schema_columns():
     """
-    Create any missing tables and idempotently add newer columns (like items.security_deposit)
+    Create any missing tables and idempotently apply column additions/upgrades
     to already-provisioned local or cloud databases without altering existing data.
     """
     db.create_all()
     inspector = sa_inspect(db.engine)
+    dialect_name = db.engine.dialect.name
     if inspector.has_table("items"):
         item_columns = {col["name"] for col in inspector.get_columns("items")}
         if "security_deposit" not in item_columns:
             ddl = (
                 "ALTER TABLE items ADD COLUMN IF NOT EXISTS security_deposit NUMERIC(10, 2)"
-                if db.engine.dialect.name == "postgresql"
+                if dialect_name == "postgresql"
                 else "ALTER TABLE items ADD COLUMN security_deposit NUMERIC(10, 2)"
             )
             try:
@@ -40,6 +67,8 @@ def ensure_schema_columns():
                 refreshed = {col["name"] for col in sa_inspect(db.engine).get_columns("items")}
                 if "security_deposit" not in refreshed:
                     raise
+    _upgrade_coord_precision(inspector, "users", dialect_name)
+    _upgrade_coord_precision(inspector, "items", dialect_name)
 
 
 # Allowed category and condition choices shared across items and browse routes.
@@ -76,9 +105,9 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     phone = db.Column(db.String(20), nullable=True)
     area_label = db.Column(db.String(120), nullable=True)
-    # Coordinates rounded to 2 decimal places so exact home addresses are never stored.
-    latitude = db.Column(db.Numeric(5, 2), nullable=True)
-    longitude = db.Column(db.Numeric(6, 2), nullable=True)
+    # Stored up to 6 decimal places for accurate map placement; public pages show approx. km only.
+    latitude = db.Column(db.Numeric(8, 6), nullable=True)
+    longitude = db.Column(db.Numeric(9, 6), nullable=True)
     role = db.Column(db.String(20), nullable=False, default="user")
     is_suspended = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
@@ -153,8 +182,8 @@ class Item(db.Model):
     price_per_day = db.Column(db.Numeric(10, 2), nullable=True)
     security_deposit = db.Column(db.Numeric(10, 2), nullable=True)
     area_label = db.Column(db.String(120), nullable=False)
-    latitude = db.Column(db.Numeric(5, 2), nullable=False)
-    longitude = db.Column(db.Numeric(6, 2), nullable=False)
+    latitude = db.Column(db.Numeric(8, 6), nullable=False)
+    longitude = db.Column(db.Numeric(9, 6), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="active", index=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at = db.Column(

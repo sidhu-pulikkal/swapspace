@@ -159,8 +159,8 @@
         <p class="map-status" id="map-status-msg" role="status"></p>
 
         <div class="coord-grid">
-          {{ form_field(form.latitude, required=True, hint="Rounded to 2 decimals.") }}
-          {{ form_field(form.longitude, required=True, hint="Rounded to 2 decimals.") }}
+          {{ form_field(form.latitude, required=True, hint="Up to 6 decimals (e.g. 12.891234).") }}
+          {{ form_field(form.longitude, required=True, hint="Up to 6 decimals (e.g. 74.851234).") }}
         </div>
       </div>
 

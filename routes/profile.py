@@ -109,10 +109,10 @@ def edit():
         form.phone.data = current_user.phone or ""
         form.area_label.data = current_user.area_label or ""
         form.latitude.data = (
-            f"{current_user.latitude:.2f}" if current_user.latitude is not None else ""
+            f"{current_user.latitude:.6f}" if current_user.latitude is not None else ""
         )
         form.longitude.data = (
-            f"{current_user.longitude:.2f}" if current_user.longitude is not None else ""
+            f"{current_user.longitude:.6f}" if current_user.longitude is not None else ""
         )
 
     if form.validate_on_submit():

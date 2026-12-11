@@ -417,8 +417,8 @@ def create():
     if request.method == "GET":
         form.area_label.data = current_user.area_label or ""
         if current_user.latitude is not None and current_user.longitude is not None:
-            form.latitude.data = f"{current_user.latitude:.2f}"
-            form.longitude.data = f"{current_user.longitude:.2f}"
+            form.latitude.data = f"{current_user.latitude:.6f}"
+            form.longitude.data = f"{current_user.longitude:.6f}"
 
     photo_errors = []
     if form.validate_on_submit():
@@ -620,8 +620,8 @@ def edit(item_id):
         form.price_per_day.data = _format_decimal_input(item.price_per_day)
         form.security_deposit.data = _format_decimal_input(item.security_deposit)
         form.area_label.data = item.area_label
-        form.latitude.data = f"{item.latitude:.2f}"
-        form.longitude.data = f"{item.longitude:.2f}"
+        form.latitude.data = f"{item.latitude:.6f}"
+        form.longitude.data = f"{item.longitude:.6f}"
 
     photo_errors = []
     if form.validate_on_submit():

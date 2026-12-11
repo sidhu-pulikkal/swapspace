@@ -273,8 +273,8 @@ document.addEventListener("DOMContentLoaded", function () {
     var leafletMap = null;
     var leafletMarker = null;
 
-    function roundToTwo(num) {
-      return (Math.round(num * 100) / 100).toFixed(2);
+    function roundToSix(num) {
+      return (Math.round(num * 1000000) / 1000000).toFixed(6);
     }
 
     function setStatus(text, isError) {
@@ -286,15 +286,15 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function syncInputsFromCoords(lat, lng) {
-      var rLat = roundToTwo(lat);
-      var rLng = roundToTwo(lng);
+      var rLat = roundToSix(lat);
+      var rLng = roundToSix(lng);
       if (latInput) {
         latInput.value = rLat;
       }
       if (lngInput) {
         lngInput.value = rLng;
       }
-      setStatus("Selected approximate coordinates: " + rLat + ", " + rLng, false);
+      setStatus("Selected coordinates: " + rLat + ", " + rLng, false);
     }
 
     function updateMarker(lat, lng, shouldPan) {
@@ -369,7 +369,7 @@ document.addEventListener("DOMContentLoaded", function () {
       ) {
         updateMarker(iLat, iLng, true);
         setStatus(
-          "Selected approximate coordinates: " + roundToTwo(iLat) + ", " + roundToTwo(iLng),
+          "Selected coordinates: " + roundToSix(iLat) + ", " + roundToSix(iLng),
           false
         );
       }
@@ -427,7 +427,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!isNaN(existingLat) && !isNaN(existingLng)) {
         updateMarker(existingLat, existingLng, true);
         setStatus(
-          "Current approximate coordinates: " + roundToTwo(existingLat) + ", " + roundToTwo(existingLng),
+          "Current coordinates: " + roundToSix(existingLat) + ", " + roundToSix(existingLng),
           false
         );
       } else {

@@ -168,13 +168,12 @@ MANGALURU_AREA_PRESETS = [
 
 def round_coord(value):
     """
-    Round a latitude or longitude value to 2 decimal places as a Decimal.
-    Rounding keeps approximate neighbourhoods usable without storing exact addresses.
+    Round a latitude or longitude value to 6 decimal places as a Decimal.
     """
     if value is None or str(value).strip() == "":
         return None
     dec = Decimal(str(value).strip())
-    return dec.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return dec.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
 
 
 # India Standard Time (UTC+05:30) has no daylight saving changes.
@@ -294,7 +293,7 @@ def haversine_km(lat1, lng1, lat2, lng2):
 def bounding_box(lat, lng, radius_km):
     """
     Compute a SQL-friendly latitude/longitude bounding box around (lat, lng)
-    with a small 0.02-degree cushion to account for 2-decimal coordinate rounding.
+    with a small 0.02-degree cushion to cover boundary rounding.
     """
     lat_f = float(lat)
     lng_f = float(lng)
@@ -305,10 +304,10 @@ def bounding_box(lat, lng, radius_km):
     lng_delta = (radius_f / (111.321 * cos_lat)) + 0.02
 
     return (
-        Decimal(str(round(lat_f - lat_delta, 4))),
-        Decimal(str(round(lat_f + lat_delta, 4))),
-        Decimal(str(round(lng_f - lng_delta, 4))),
-        Decimal(str(round(lng_f + lng_delta, 4))),
+        Decimal(str(round(lat_f - lat_delta, 6))),
+        Decimal(str(round(lat_f + lat_delta, 6))),
+        Decimal(str(round(lng_f - lng_delta, 6))),
+        Decimal(str(round(lng_f + lng_delta, 6))),
     )
 
 
