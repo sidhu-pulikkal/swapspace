@@ -57,6 +57,27 @@ def _check_item_owner_or_admin(item):
         abort(403)
 
 
+def _parse_rupee_field(raw_text, *, max_amount, allow_zero, invalid_msg, range_msg):
+    """Parse and validate a rupee text input into a 2-decimal Decimal or return an error."""
+    try:
+        amount = Decimal(raw_text).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, ValueError):
+        return None, invalid_msg
+    too_low = amount < 0 if allow_zero else amount <= 0
+    if too_low or amount > max_amount:
+        return None, range_msg
+    return amount, None
+
+
+def _format_decimal_input(amount):
+    """Format a saved Decimal rupee field cleanly for HTML text input pre-fill."""
+    if amount is None:
+        return ""
+    if amount == int(amount):
+        return str(int(amount))
+    return f"{amount:.2f}"
+
+
 class ItemForm(FlaskForm):
     """Form for creating and editing an item listing."""
 
@@ -93,6 +114,11 @@ class ItemForm(FlaskForm):
     )
     price_per_day = StringField(
         "Price per day (₹)",
+        filters=[_strip_text],
+        validators=[Optional()],
+    )
+    security_deposit = StringField(
+        "Security deposit (₹, optional)",
         filters=[_strip_text],
         validators=[Optional()],
     )
@@ -141,22 +167,34 @@ class ItemForm(FlaskForm):
 
     def validate(self, extra_validators=None):
         ok = super().validate(extra_validators=extra_validators)
+        raw_deposit = (self.security_deposit.data or "").strip()
         if self.mode.data == "paid":
             raw_price = (self.price_per_day.data or "").strip()
             if not raw_price:
                 self.price_per_day.errors.append("Enter a daily price when mode is paid.")
                 ok = False
             else:
-                try:
-                    price = Decimal(raw_price).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-                    if price <= 0 or price > Decimal("50000"):
-                        self.price_per_day.errors.append(
-                            "Daily price must be between ₹1 and ₹50,000."
-                        )
-                        ok = False
-                except (InvalidOperation, ValueError):
-                    self.price_per_day.errors.append("Enter a valid numeric daily price.")
+                _, err = _parse_rupee_field(
+                    raw_price,
+                    max_amount=Decimal("50000"),
+                    allow_zero=False,
+                    invalid_msg="Enter a valid numeric daily price.",
+                    range_msg="Daily price must be between ₹1 and ₹50,000.",
+                )
+                if err:
+                    self.price_per_day.errors.append(err)
                     ok = False
+        if raw_deposit:
+            _, err = _parse_rupee_field(
+                raw_deposit,
+                max_amount=Decimal("100000"),
+                allow_zero=True,
+                invalid_msg="Enter a valid numeric security deposit.",
+                range_msg="Security deposit must be between ₹0 and ₹1,00,000.",
+            )
+            if err:
+                self.security_deposit.errors.append(err)
+                ok = False
         return ok
 
 
@@ -167,6 +205,15 @@ def _parse_price(form):
     return Decimal(form.price_per_day.data.strip()).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
+
+
+def _parse_deposit(form):
+    """Return rounded Decimal security deposit when positive, or None when empty or zero."""
+    raw = (form.security_deposit.data or "").strip()
+    if not raw:
+        return None
+    amount = Decimal(raw).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return amount if amount > 0 else None
 
 
 def _process_uploaded_photos(existing_count):
@@ -385,6 +432,7 @@ def create():
                 condition=form.condition.data,
                 mode=form.mode.data,
                 price_per_day=_parse_price(form),
+                security_deposit=_parse_deposit(form),
                 area_label=form.area_label.data,
                 latitude=round_coord(form.latitude.data),
                 longitude=round_coord(form.longitude.data),
@@ -569,11 +617,8 @@ def edit(item_id):
         form.category.data = item.category
         form.condition.data = item.condition
         form.mode.data = item.mode
-        form.price_per_day.data = (
-            str(int(item.price_per_day))
-            if item.price_per_day is not None and item.price_per_day == int(item.price_per_day)
-            else (f"{item.price_per_day:.2f}" if item.price_per_day is not None else "")
-        )
+        form.price_per_day.data = _format_decimal_input(item.price_per_day)
+        form.security_deposit.data = _format_decimal_input(item.security_deposit)
         form.area_label.data = item.area_label
         form.latitude.data = f"{item.latitude:.2f}"
         form.longitude.data = f"{item.longitude:.2f}"
@@ -589,6 +634,7 @@ def edit(item_id):
             item.condition = form.condition.data
             item.mode = form.mode.data
             item.price_per_day = _parse_price(form)
+            item.security_deposit = _parse_deposit(form)
             item.area_label = form.area_label.data
             item.latitude = round_coord(form.latitude.data)
             item.longitude = round_coord(form.longitude.data)

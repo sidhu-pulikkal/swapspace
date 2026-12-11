@@ -9,7 +9,6 @@ from authlib.integrations.flask_client import OAuth
 from flask import Flask, jsonify, render_template, request
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError
-from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.pool import NullPool
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -103,16 +102,16 @@ def create_app(config_class=Config):
 
     @app.before_request
     def ensure_database_schema():
-        """Create missing database tables once per live worker on first page request."""
+        """Create missing database tables and columns once per live worker on first page request."""
         if app.config.get("TESTING") or app.extensions.get("swapspace_schema_ready"):
             return None
         if request.endpoint in ("static", "favicon", "healthz"):
             return None
+        from models import ensure_schema_columns
+
         with schema_lock:
             if not app.extensions.get("swapspace_schema_ready"):
-                inspector = sa_inspect(db.engine)
-                if not inspector.has_table("users"):
-                    db.create_all()
+                ensure_schema_columns()
                 app.extensions["swapspace_schema_ready"] = True
         return None
 

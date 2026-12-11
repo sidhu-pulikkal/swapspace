@@ -42,6 +42,9 @@
               {% else %}
                 {{ status_badge(item.price_per_day|inr ~ " / day", "info") }}
               {% endif %}
+              {% if item.security_deposit %}
+                {{ status_badge("Deposit " ~ item.security_deposit|inr, "neutral") }}
+              {% endif %}
             </div>
             <p class="manage-row__meta tabular">
               {{ item.category }} · {{ item.condition|replace("_", " ")|capitalize }} · {{ item.area_label }} · {{ item.images|length }} photo{{ "" if item.images|length == 1 else "s" }}

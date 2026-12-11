@@ -7,6 +7,8 @@ so we never write raw SQL strings from user input.
 
 from datetime import datetime, timezone
 from flask_login import UserMixin
+from sqlalchemy import inspect as sa_inspect, text
+from sqlalchemy.exc import OperationalError
 
 from extensions import db
 
@@ -14,6 +16,30 @@ from extensions import db
 def utc_now():
     """Return the current UTC date and time (stored in DB, shown in IST)."""
     return datetime.now(timezone.utc)
+
+
+def ensure_schema_columns():
+    """
+    Create any missing tables and idempotently add newer columns (like items.security_deposit)
+    to already-provisioned local or cloud databases without altering existing data.
+    """
+    db.create_all()
+    inspector = sa_inspect(db.engine)
+    if inspector.has_table("items"):
+        item_columns = {col["name"] for col in inspector.get_columns("items")}
+        if "security_deposit" not in item_columns:
+            ddl = (
+                "ALTER TABLE items ADD COLUMN IF NOT EXISTS security_deposit NUMERIC(10, 2)"
+                if db.engine.dialect.name == "postgresql"
+                else "ALTER TABLE items ADD COLUMN security_deposit NUMERIC(10, 2)"
+            )
+            try:
+                with db.engine.begin() as conn:
+                    conn.execute(text(ddl))
+            except OperationalError:
+                refreshed = {col["name"] for col in sa_inspect(db.engine).get_columns("items")}
+                if "security_deposit" not in refreshed:
+                    raise
 
 
 # Allowed category and condition choices shared across items and browse routes.
@@ -125,6 +151,7 @@ class Item(db.Model):
     condition = db.Column(db.String(20), nullable=False)
     mode = db.Column(db.String(10), nullable=False)
     price_per_day = db.Column(db.Numeric(10, 2), nullable=True)
+    security_deposit = db.Column(db.Numeric(10, 2), nullable=True)
     area_label = db.Column(db.String(120), nullable=False)
     latitude = db.Column(db.Numeric(5, 2), nullable=False)
     longitude = db.Column(db.Numeric(6, 2), nullable=False)

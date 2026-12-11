@@ -141,13 +141,34 @@ document.addEventListener("DOMContentLoaded", function () {
     var startInput = borrowForm.querySelector("#start_date");
     var endInput = borrowForm.querySelector("#end_date");
     var daysEl = borrowForm.querySelector("[data-calc-days]");
+    var shareRowEl = borrowForm.querySelector("[data-calc-share-row]");
+    var shareEl = borrowForm.querySelector("[data-calc-share]");
     var totalEl = borrowForm.querySelector("[data-calc-total]");
     var statusCalcEl = borrowForm.querySelector("[data-calc-status]");
     var modeVal = borrowForm.getAttribute("data-mode") || "free";
-    var rateVal = parseInt(borrowForm.getAttribute("data-rate") || "0", 10) || 0;
+    var rateVal = parseFloat(borrowForm.getAttribute("data-rate") || "0") || 0;
+    var depositVal = parseFloat(borrowForm.getAttribute("data-deposit") || "0") || 0;
 
     function formatInrClient(amount) {
-      return "\u20B9" + amount.toLocaleString("en-IN");
+      var rounded = Math.round(amount * 100) / 100;
+      var hasDecimals = Math.abs(rounded - Math.round(rounded)) > 0.001;
+      return "\u20B9" + rounded.toLocaleString("en-IN", {
+        minimumFractionDigits: hasDecimals ? 2 : 0,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function defaultTotalLabel() {
+      if (modeVal === "free" && depositVal > 0) {
+        return formatInrClient(depositVal) + " (deposit)";
+      }
+      if (modeVal === "free") {
+        return "Free";
+      }
+      if (depositVal > 0) {
+        return formatInrClient(rateVal) + " / day + " + formatInrClient(depositVal);
+      }
+      return formatInrClient(rateVal) + " / day";
     }
 
     function updateBorrowEstimate() {
@@ -158,7 +179,8 @@ document.addEventListener("DOMContentLoaded", function () {
       var eRaw = endInput.value;
       if (!sRaw || !eRaw) {
         daysEl.textContent = "Select start and end dates";
-        totalEl.textContent = modeVal === "free" ? "Free" : formatInrClient(rateVal) + " / day";
+        if (shareRowEl) shareRowEl.hidden = true;
+        totalEl.textContent = defaultTotalLabel();
         if (statusCalcEl) {
           statusCalcEl.hidden = true;
           statusCalcEl.textContent = "";
@@ -173,7 +195,8 @@ document.addEventListener("DOMContentLoaded", function () {
       var diffDays = Math.round((eDate.getTime() - sDate.getTime()) / 86400000) + 1;
       if (diffDays <= 0) {
         daysEl.textContent = "End date must be on or after start date";
-        totalEl.textContent = modeVal === "free" ? "Free" : formatInrClient(rateVal) + " / day";
+        if (shareRowEl) shareRowEl.hidden = true;
+        totalEl.textContent = defaultTotalLabel();
         if (statusCalcEl) {
           statusCalcEl.textContent = "Choose an end date on or after the start date.";
           statusCalcEl.hidden = false;
@@ -188,7 +211,19 @@ document.addEventListener("DOMContentLoaded", function () {
         statusCalcEl.hidden = true;
         statusCalcEl.textContent = "";
       }
-      totalEl.textContent = modeVal === "free" ? "Free" : formatInrClient(diffDays * rateVal);
+      var rentalTotal = modeVal === "free" ? 0 : diffDays * rateVal;
+      if (shareRowEl && shareEl) {
+        shareEl.textContent = formatInrClient(rentalTotal);
+        shareRowEl.hidden = modeVal === "free";
+      }
+      var combined = rentalTotal + depositVal;
+      if (combined <= 0) {
+        totalEl.textContent = "Free";
+      } else if (modeVal === "free" && depositVal > 0) {
+        totalEl.textContent = formatInrClient(depositVal) + " (deposit)";
+      } else {
+        totalEl.textContent = formatInrClient(combined);
+      }
     }
 
     if (startInput && endInput) {

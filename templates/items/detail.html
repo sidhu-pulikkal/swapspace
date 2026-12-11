@@ -69,6 +69,9 @@
         {% else %}
           {{ status_badge(item.price_per_day|inr ~ " per day", "info") }}
         {% endif %}
+        {% if item.security_deposit %}
+          {{ status_badge("Deposit " ~ item.security_deposit|inr ~ " (refundable)", "neutral") }}
+        {% endif %}
         {% if item.status == "paused" %}
           {{ status_badge("Paused", "warning") }}
         {% elif item.status == "removed" %}
@@ -155,6 +158,9 @@
             {% else %}
               {{ item.price_per_day|inr }} per day
             {% endif %}
+            {% if item.security_deposit %}
+              · Deposit {{ item.security_deposit|inr }}
+            {% endif %}
             · {{ item.area_label }}
           </p>
         </div>
@@ -197,6 +203,7 @@
           data-borrow-calc
           data-mode="{{ item.mode }}"
           data-rate="{{ item.price_per_day or 0 }}"
+          data-deposit="{{ item.security_deposit or 0 }}"
           novalidate
         >
           {{ request_form.hidden_tag() }}
@@ -231,19 +238,37 @@
               <span>Duration</span>
               <span class="tabular" data-calc-days>Select start and end dates</span>
             </div>
+            {% if item.mode != "free" %}
+              <div class="borrow-summary__row" data-calc-share-row hidden>
+                <span>Borrow share</span>
+                <span class="tabular" data-calc-share></span>
+              </div>
+            {% endif %}
+            {% if item.security_deposit %}
+              <div class="borrow-summary__row">
+                <span>Security deposit (refundable)</span>
+                <span class="tabular">{{ item.security_deposit|inr }}</span>
+              </div>
+            {% endif %}
             <p class="borrow-summary__warn" data-calc-status hidden></p>
             <div class="borrow-summary__total">
-              <span>Estimated share</span>
+              <span>{% if item.security_deposit %}Estimated handover total{% else %}Estimated share{% endif %}</span>
               <span class="tabular" data-calc-total>
-                {% if item.mode == "free" %}
+                {% if item.mode == "free" and item.security_deposit %}
+                  {{ item.security_deposit|inr }} (deposit)
+                {% elif item.mode == "free" %}
                   Free
+                {% elif item.security_deposit %}
+                  {{ item.price_per_day|inr }} / day + {{ item.security_deposit|inr }}
                 {% else %}
                   {{ item.price_per_day|inr }} / day
                 {% endif %}
               </span>
             </div>
             <p class="borrow-summary__note">
-              {% if item.mode == "free" %}
+              {% if item.security_deposit %}
+                Refundable deposit is handed back on safe return. Payments happen directly between borrower and owner — SWAPSPACE holds no funds.
+              {% elif item.mode == "free" %}
                 Peer-to-peer borrowing with no fee. Phone numbers stay hidden until the owner approves.
               {% else %}
                 Settled directly with the owner at handover. SWAPSPACE holds no payments or deposits.

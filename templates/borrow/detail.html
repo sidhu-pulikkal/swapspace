@@ -80,6 +80,22 @@
         <dd><a href="{{ url_for('items.detail', item_id=req.item.id) }}">{{ req.item.title }}</a></dd>
       </div>
       <div class="detail-kv-row">
+        <dt>Rate</dt>
+        <dd class="tabular">
+          {% if req.item.mode == "free" %}
+            Free
+          {% else %}
+            {{ req.item.price_per_day|inr }} per day
+          {% endif %}
+        </dd>
+      </div>
+      {% if req.item.security_deposit %}
+        <div class="detail-kv-row">
+          <dt>Security deposit</dt>
+          <dd class="tabular">{{ req.item.security_deposit|inr }} (refundable on safe return; direct handover)</dd>
+        </div>
+      {% endif %}
+      <div class="detail-kv-row">
         <dt>Owner</dt>
         <dd><a href="{{ url_for('profile.public_profile', user_id=req.item.owner.id) }}">{{ req.item.owner.name }}</a></dd>
       </div>

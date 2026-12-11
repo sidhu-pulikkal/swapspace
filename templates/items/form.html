@@ -84,6 +84,12 @@
         </div>
       </div>
 
+      {{ form_field(
+        form.security_deposit,
+        hint="Optional refundable deposit held and returned directly between borrower and owner at handover. Leave blank for none.",
+        placeholder="e.g. 500"
+      ) }}
+
       {% set remaining_slots = max_photos - (item.images|length if item else 0) %}
       <div class="form-field{% if photo_errors %} form-field--error{% endif %}">
         <label class="form-label" for="photos">

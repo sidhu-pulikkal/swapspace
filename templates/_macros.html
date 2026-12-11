@@ -103,8 +103,8 @@
             {{ status_badge(item.price_per_day|inr ~ " / day", "info") }}
           {% endif %}
         </div>
-        <p class="item-tile__meta">
-          {{ item.category }} · {{ item.condition|replace("_", " ")|capitalize }}
+        <p class="item-tile__meta tabular">
+          {{ item.category }} · {{ item.condition|replace("_", " ")|capitalize }}{% if item.security_deposit %} · Deposit {{ item.security_deposit|inr }}{% endif %}
         </p>
         <p class="item-tile__location tabular">
           {% if distance_km is not none %}

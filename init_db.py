@@ -18,6 +18,7 @@ def init_database():
     with app.app_context():
         try:
             db.create_all()
+            models.ensure_schema_columns()
         except Exception as exc:
             # Never print DATABASE_URL, passwords, or full connection strings on failure.
             print(f"Database initialisation failed ({type(exc).__name__}).")
