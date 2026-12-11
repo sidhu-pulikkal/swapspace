@@ -4,9 +4,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0A0A">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>{% block title %}SWAPSPACE{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+  <link rel="manifest" href="{{ url_for('manifest') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700&display=swap">
@@ -187,6 +191,7 @@
             <li><a href="{{ url_for('items.create') }}">List an item</a></li>
             <li><a href="{{ url_for('reviews.how_trust_works') }}">How trust works</a></li>
             <li><a href="{{ url_for('support.index') }}">Support</a></li>
+            <li><a href="{{ android_apk_url }}" rel="noopener">Android App (APK)</a></li>
             {% if current_user.is_authenticated %}
               <li><a href="{{ url_for('borrow.my_requests') }}">My requests</a></li>
             {% else %}

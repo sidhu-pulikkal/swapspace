@@ -1,0 +1,76 @@
+import java.util.Properties
+
+plugins {
+    id "com.android.application"
+}
+
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file("keystore/keystore.properties")
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { stream ->
+        keystoreProps.load(stream)
+    }
+}
+
+def envKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+def hasReleaseKeystore = (keystorePropsFile.exists()) || (envKeystorePath != null && file(envKeystorePath).exists())
+
+android {
+    namespace "app.swapspace.mangaluru"
+    compileSdk 37
+    buildToolsVersion "36.0.0"
+
+    defaultConfig {
+        applicationId "app.swapspace.mangaluru"
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName "1.0.0"
+
+        manifestPlaceholders = [
+            hostName: "swapspace-psi.vercel.app"
+        ]
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                if (keystorePropsFile.exists()) {
+                    storeFile file(keystoreProps.getProperty("storeFile"))
+                    storePassword keystoreProps.getProperty("storePassword")
+                    keyAlias keystoreProps.getProperty("keyAlias")
+                    keyPassword keystoreProps.getProperty("keyPassword")
+                } else {
+                    storeFile file(envKeystorePath)
+                    storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                    keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                    keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                }
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.6.2"
+}

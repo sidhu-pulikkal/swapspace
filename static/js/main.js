@@ -473,3 +473,10 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 });
+
+// Register the minimal offline-fallback service worker for Android PWA / TWA support.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("/sw.js").catch(function () {});
+  });
+}

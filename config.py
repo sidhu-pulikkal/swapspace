@@ -68,6 +68,18 @@ class Config:
     GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
     GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
 
+    # Android Trusted Web Activity (TWA) & APK download link configuration.
+    ANDROID_PACKAGE_NAME = (
+        os.environ.get("ANDROID_PACKAGE_NAME", "").strip() or "app.swapspace.mangaluru"
+    )
+    ANDROID_SHA256_FINGERPRINTS = os.environ.get("ANDROID_SHA256_FINGERPRINTS", "").strip() or (
+        "FC:15:F2:1E:53:E3:E8:EC:9A:0C:46:BD:3A:84:9E:45:76:29:A8:BF:B4:CF:83:D2:7F:D2:D4:B8:36:50:78:FC"
+    )
+    ANDROID_APK_URL = (
+        os.environ.get("ANDROID_APK_URL", "").strip()
+        or "https://github.com/sidhu-pulikkal/swapspace/releases/latest/download/swapspace.apk"
+    )
+
     # Session cookie and CSRF protection settings.
     # Relax strict HTTPS Referer-header check because reverse proxies and privacy
     # browsers can strip Referer even when the signed CSRF token and SameSite cookie are valid.

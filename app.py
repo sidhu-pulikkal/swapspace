@@ -112,7 +112,15 @@ def create_app(config_class=Config):
         """Create missing database tables and columns once per live worker on first page request."""
         if app.config.get("TESTING") or app.extensions.get("swapspace_schema_ready"):
             return None
-        if request.endpoint in ("static", "favicon", "healthz"):
+        if request.endpoint in (
+            "static",
+            "favicon",
+            "healthz",
+            "manifest",
+            "service_worker",
+            "assetlinks",
+            "offline",
+        ):
             return None
         from models import ensure_schema_columns
 
@@ -127,6 +135,48 @@ def create_app(config_class=Config):
     def favicon():
         """Serve the app SVG icon directly so browser icon requests never 404."""
         return app.send_static_file("favicon.svg")
+
+    @app.route("/manifest.webmanifest")
+    def manifest():
+        """Serve the Progressive Web App manifest for Android installation and TWA."""
+        resp = app.send_static_file("manifest.webmanifest")
+        resp.mimetype = "application/manifest+json"
+        return resp
+
+    @app.route("/sw.js")
+    def service_worker():
+        """Serve the CSRF-safe service worker from root scope (/)."""
+        resp = app.send_static_file("sw.js")
+        resp.mimetype = "application/javascript"
+        resp.headers["Cache-Control"] = "no-cache"
+        resp.headers["Service-Worker-Allowed"] = "/"
+        return resp
+
+    @app.route("/offline")
+    def offline():
+        """Serve a crisp offline screen when the mobile device loses network access."""
+        return render_template("errors/offline.html")
+
+    @app.route("/.well-known/assetlinks.json")
+    def assetlinks():
+        """
+        Publish Digital Asset Links so Chrome verifies the SWAPSPACE Android APK
+        and hides the browser address bar inside Trusted Web Activity mode.
+        """
+        package_name = app.config.get("ANDROID_PACKAGE_NAME") or "app.swapspace.mangaluru"
+        raw_prints = app.config.get("ANDROID_SHA256_FINGERPRINTS") or ""
+        fingerprints = [fp.strip().upper() for fp in raw_prints.split(",") if fp.strip()]
+        payload = [
+            {
+                "relation": ["delegate_permission/common.handle_all_urls"],
+                "target": {
+                    "namespace": "android_app",
+                    "package_name": package_name,
+                    "sha256_cert_fingerprints": fingerprints,
+                },
+            }
+        ]
+        return jsonify(payload), 200
 
     @app.route("/healthz")
     def healthz():
@@ -159,6 +209,7 @@ def create_app(config_class=Config):
             "unread_notifications_count": unread_count,
             "app_env": app_env,
             "google_oauth_enabled": app.extensions.get("swapspace_google_oauth") is not None,
+            "android_apk_url": app.config.get("ANDROID_APK_URL") or "",
         }
 
     @app.after_request
@@ -170,7 +221,11 @@ def create_app(config_class=Config):
         response.headers.setdefault(
             "Permissions-Policy", "camera=(), microphone=(), geolocation=(self)"
         )
-        if request.path.startswith("/static/") or request.endpoint == "favicon":
+        if request.endpoint == "service_worker":
+            response.headers["Cache-Control"] = "no-cache"
+        elif request.endpoint in ("assetlinks", "manifest"):
+            response.headers["Cache-Control"] = "public, max-age=300"
+        elif request.path.startswith("/static/") or request.endpoint == "favicon":
             response.headers.setdefault("Cache-Control", "public, max-age=3600")
         elif current_user.is_authenticated:
             response.headers.setdefault("Cache-Control", "no-store")

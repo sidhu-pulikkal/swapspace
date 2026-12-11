@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="browse_items"
+        android:shortcutLongLabel="@string/shortcut_browse_long"
+        android:shortcutShortLabel="@string/shortcut_browse_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://swapspace-psi.vercel.app/items/browse"
+            android:targetClass="app.swapspace.mangaluru.SwapspaceLauncherActivity"
+            android:targetPackage="app.swapspace.mangaluru" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="list_item"
+        android:shortcutLongLabel="@string/shortcut_list_long"
+        android:shortcutShortLabel="@string/shortcut_list_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://swapspace-psi.vercel.app/items/new"
+            android:targetClass="app.swapspace.mangaluru.SwapspaceLauncherActivity"
+            android:targetPackage="app.swapspace.mangaluru" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="open_support"
+        android:shortcutLongLabel="@string/shortcut_support_long"
+        android:shortcutShortLabel="@string/shortcut_support_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://swapspace-psi.vercel.app/support/"
+            android:targetClass="app.swapspace.mangaluru.SwapspaceLauncherActivity"
+            android:targetPackage="app.swapspace.mangaluru" />
+    </shortcut>
+</shortcuts>

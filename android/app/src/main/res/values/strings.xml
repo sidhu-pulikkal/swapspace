@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SWAPSPACE</string>
+    <string name="launch_url">https://swapspace-psi.vercel.app/</string>
+    <string name="shortcut_browse_short">Browse</string>
+    <string name="shortcut_browse_long">Browse nearby items</string>
+    <string name="shortcut_list_short">List item</string>
+    <string name="shortcut_list_long">List a new item</string>
+    <string name="shortcut_support_short">Support</string>
+    <string name="shortcut_support_long">Contact support</string>
+    <string name="asset_statements" translatable="false">[{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "web", "site": "https://swapspace-psi.vercel.app"}}]</string>
+</resources>

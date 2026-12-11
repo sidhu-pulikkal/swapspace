@@ -1,6 +1,18 @@
 # SWAPSPACE — Hyperlocal Peer-to-Peer Borrowing (Mangaluru)
 
-SWAPSPACE is a hyperlocal peer-to-peer borrowing web application for students and neighbours in Mangaluru, supporting both local testing (MySQL 8 + local uploads) and cloud production deployment on Vercel (PostgreSQL + Vercel Blob).
+SWAPSPACE is a hyperlocal peer-to-peer borrowing web application for students and neighbours in Mangaluru, supporting both local testing (MySQL 8 + local uploads) and cloud production deployment on Vercel (PostgreSQL + Vercel Blob), plus a packaged Android APK via Trusted Web Activity.
+
+## Download Android App (APK)
+
+Install SWAPSPACE directly on Android phones (Android 7.0+) using the latest release APK hosted on GitHub Releases:
+
+- **Direct APK Download:** [Download `swapspace.apk`](https://github.com/sidhu-pulikkal/swapspace/releases/latest/download/swapspace.apk)
+- **Live Web App:** https://swapspace-psi.vercel.app/
+
+### Installing on an Android Phone
+1. Tap the `swapspace.apk` download link above (or tap **Download Android APK** on the SWAPSPACE home page / footer).
+2. Open the downloaded file and allow **"Install unknown apps"** for Chrome/Files if Android asks once.
+3. Launch **SWAPSPACE**. Keep **Google Chrome** enabled on your phone so **Continue with Google**, 30-day login, camera photo uploads, and maps work cleanly full-screen.
 
 ## Tech Stack
 - **Backend:** Python 3.11+, Flask (Blueprints, app factory), Flask-SQLAlchemy, PyMySQL (MySQL 8), `psycopg` (PostgreSQL), Flask-Login, Flask-WTF (CSRF), Werkzeug password hashing, Pillow, python-dotenv, email-validator, `vercel-blob`
@@ -79,6 +91,22 @@ Open `http://127.0.0.1:5000` in your browser. Press `Ctrl+C` in Command Prompt t
 2. Connect a **Vercel Blob** store (`BLOB_READ_WRITE_TOKEN`) so uploaded item photos persist in cloud storage instead of ephemeral server disk.
 3. Ensure Vercel Environment Variables include `APP_ENV=production`, a 32+ character `SECRET_KEY`, `DATABASE_URL` (or `POSTGRES_URL`), and `BLOB_READ_WRITE_TOKEN`, then redeploy. Tables are created automatically on first request if absent, and `/healthz` reports database status.
 4. *(Optional)* To enable **Continue with Google** using real Google accounts: create an OAuth 2.0 Web Client in Google Cloud Console (`APIs & Services` -> `Credentials`), add `https://your-domain/auth/google/callback` (and `http://127.0.0.1:5000/auth/google/callback` for local testing) as Authorized redirect URIs, and add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to Vercel Environment Variables (or `.env`) before redeploying.
+
+---
+
+## Android APK Setup & GitHub Releases
+
+- **PWA & Asset Links (`app.py`, `static/manifest.webmanifest`, `static/sw.js`, `static/icons/`):** Serves the monochrome app manifest, a minimal CSRF-safe offline fallback service worker, and `/.well-known/assetlinks.json` so Chrome verifies app ownership and hides the browser address bar.
+- **Android Wrapper (`android/`):** Minimal Trusted Web Activity (`com.google.androidbrowserhelper:androidbrowserhelper`) project targeting `https://swapspace-psi.vercel.app/` with monochrome splash screen, quick home-screen shortcuts (`Browse`, `List item`, `Support`), and fallback handling.
+- **Rebuilding locally on Windows 11:**
+  ```bat
+  cd /d D:\studies\swapspace\android
+  set JAVA_HOME=D:\others\androidstudio\jbr
+  gradlew.bat assembleRelease
+  ```
+  The signed release APK is written to `android\app\build\outputs\apk\release\app-release.apk` (when `android\keystore\swapspace-release.jks` + `keystore.properties` exist locally). Release keystores and APKs remain gitignored so secrets are never committed.
+- **Publishing the APK download link on GitHub Releases:**
+  Upload your release `swapspace.apk` to GitHub (**Releases -> Draft a new release -> Tag `v1.0.0` -> attach `swapspace.apk` -> Publish release**), or configure the `ANDROID_KEYSTORE_*` repository secrets and push a `v*` tag to trigger `.github/workflows/build-apk.yml`. Once published, `https://github.com/sidhu-pulikkal/swapspace/releases/latest/download/swapspace.apk` always downloads the latest release.
 
 ---
 

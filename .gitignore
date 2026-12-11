@@ -23,3 +23,14 @@ static/uploads/*
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Android build artifacts, SDK paths, and private signing keys (never commit secrets)
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/keystore/
+android/dist/
+*.jks
+*.keystore
+*.apk
