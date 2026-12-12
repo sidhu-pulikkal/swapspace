@@ -31,6 +31,7 @@ from utils import (
     paginate_list,
     round_coord,
     save_verified_image,
+    user_has_phone,
 )
 
 items_bp = Blueprint("items", __name__, url_prefix="/items")
@@ -434,7 +435,12 @@ def create():
             form.longitude.data = f"{current_user.longitude:.6f}"
 
     photo_errors = []
-    if form.validate_on_submit():
+    if request.method == "POST" and not user_has_phone(current_user):
+        flash(
+            "Add a +91 10-digit phone number to your profile before listing an item.",
+            "warning",
+        )
+    elif form.validate_on_submit():
         saved_filenames, photo_errors = _process_uploaded_photos(existing_count=0)
         if not photo_errors:
             item = Item(
@@ -637,7 +643,12 @@ def edit(item_id):
         form.longitude.data = f"{item.longitude:.6f}"
 
     photo_errors = []
-    if form.validate_on_submit():
+    if request.method == "POST" and not user_has_phone(current_user):
+        flash(
+            "Add a +91 10-digit phone number to your profile before listing an item.",
+            "warning",
+        )
+    elif form.validate_on_submit():
         existing_count = len(item.images)
         saved_filenames, photo_errors = _process_uploaded_photos(existing_count=existing_count)
         if not photo_errors:

@@ -22,7 +22,13 @@ from routes.main import main_bp
 from routes.profile import profile_bp
 from routes.reviews import reviews_bp
 from routes.support import support_bp
-from utils import format_date_ist, format_datetime_ist, format_distance_km, format_inr
+from utils import (
+    format_date_ist,
+    format_datetime_ist,
+    format_distance_km,
+    format_inr,
+    user_has_phone,
+)
 
 
 def create_app(config_class=Config):
@@ -234,6 +240,7 @@ def create_app(config_class=Config):
             "android_apk_url": app.config.get("ANDROID_APK_URL") or "",
             "android_package_name": android_package_name,
             "is_android_app_request": is_android_app_request,
+            "user_has_phone": user_has_phone(current_user),
             "og_image_url": request.url_root.rstrip("/") + url_for("static", filename="icons/og-share.png"),
         }
 

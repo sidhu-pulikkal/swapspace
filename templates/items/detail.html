@@ -189,6 +189,7 @@
           data-mode="{{ item.mode }}"
           data-rate="{{ item.price_per_day or 0 }}"
           data-deposit="{{ item.security_deposit or 0 }}"
+          {% if not user_has_phone %}data-phone-gate="request"{% endif %}
           novalidate
         >
           {{ request_form.hidden_tag() }}
@@ -260,6 +261,27 @@
               {% endif %}
             </p>
           </div>
+
+          {% if not user_has_phone %}
+            <p class="muted-text section-gap-sm" id="request-phone-hint">
+              A fixed +91 mobile number (10 digits) is required before sending your request.
+            </p>
+            <div class="flash flash--warning section-gap-sm" id="request-phone-blocked-msg" role="alert" hidden>
+              <span class="flash__icon">{{ icon("alert-triangle") }}</span>
+              <div class="phone-gate-banner__body">
+                <p class="flash__text">
+                  <strong>Phone number required.</strong> Add your +91 10-digit number to send a borrow request.
+                </p>
+                <div class="phone-gate-banner__actions">
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    data-open-phone-modal="request"
+                  >Add +91 number</button>
+                </div>
+              </div>
+            </div>
+          {% endif %}
 
           <div class="form-actions">
             <button type="submit" class="btn btn-primary btn-block">Send borrow request</button>

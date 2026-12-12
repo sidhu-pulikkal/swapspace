@@ -6,7 +6,7 @@ Public profiles never expose email addresses or phone numbers.
 
 import re
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
 from sqlalchemy.orm import selectinload
@@ -16,7 +16,13 @@ from wtforms.validators import DataRequired, Length, Optional, ValidationError
 from extensions import db
 from models import Review, User
 from routes.reviews import compute_trust_summary
-from utils import MANGALURU_AREA_PRESETS, MANGALURU_DEFAULT_LAT, MANGALURU_DEFAULT_LNG, round_coord
+from utils import (
+    MANGALURU_AREA_PRESETS,
+    MANGALURU_DEFAULT_LAT,
+    MANGALURU_DEFAULT_LNG,
+    parse_indian_mobile_digits,
+    round_coord,
+)
 
 profile_bp = Blueprint("profile", __name__, url_prefix="/profile")
 
@@ -140,6 +146,30 @@ def edit():
         ),
         status_code,
     )
+
+
+@profile_bp.route("/phone", methods=["POST"])
+@login_required
+def save_phone():
+    """Save a +91 10-digit mobile number to the signed-in user's profile."""
+    wants_json = (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or request.accept_mimetypes.best == "application/json"
+    )
+    formatted, err = parse_indian_mobile_digits(request.form.get("phone_digits"))
+    if err:
+        if wants_json:
+            return jsonify({"ok": False, "error": err}), 400
+        flash(err, "warning")
+        return redirect(url_for("profile.edit"))
+
+    current_user.phone = formatted
+    db.session.commit()
+
+    if wants_json:
+        return jsonify({"ok": True, "phone": current_user.phone}), 200
+    flash("Phone number saved.", "success")
+    return redirect(url_for("profile.public_profile", user_id=current_user.id))
 
 
 @profile_bp.route("/<int:user_id>")

@@ -52,14 +52,36 @@
   {% endif %}
 
   <div class="panel panel--narrow">
+    {% if not item and not user_has_phone %}
+      <div class="flash flash--warning section-gap-sm" id="phone-gate-banner" role="status">
+        <span class="flash__icon">{{ icon("alert-triangle") }}</span>
+        <div class="phone-gate-banner__body">
+          <p class="flash__text">
+            <strong>Phone number required to list an item.</strong>
+            Add your +91 10-digit mobile number to unlock this form. Closing the popup does not allow listing.
+          </p>
+          <div class="phone-gate-banner__actions">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              data-open-phone-modal="list"
+            >Add +91 number</button>
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('items.browse') }}">Back to browse</a>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
     {{ error_summary(form, extra_errors=photo_errors, extra_anchor="photos", focus_summary=True) }}
     <form
       method="post"
       action="{{ url_for('items.edit', item_id=item.id) if item else url_for('items.create') }}"
       enctype="multipart/form-data"
+      {% if not item and not user_has_phone %}data-phone-gate="list" data-phone-gate-auto="true"{% endif %}
       novalidate
     >
       {{ form.hidden_tag() }}
+      <fieldset class="phone-gate-fieldset" id="list-phone-fieldset"{% if not item and not user_has_phone %} disabled{% endif %}>
 
       {{ form_field(form.title, required=True, placeholder="For example, Bosch cordless drill") }}
       {{ form_field(
@@ -178,6 +200,7 @@
         </button>
         <a class="btn btn-secondary" href="{{ url_for('items.my_items') }}">Cancel</a>
       </div>
+      </fieldset>
     </form>
   </div>
 </section>

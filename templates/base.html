@@ -32,7 +32,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body data-user-has-phone="{{ 'true' if user_has_phone else 'false' }}">
   <a class="skip-link" href="#main-content">Skip to content</a>
 
   <header class="site-header">
@@ -289,6 +289,94 @@
       </div>
 
       <p class="apk-modal__meta muted-text">Android 7.0+ · Signed APK v1.0.1</p>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if current_user.is_authenticated and not user_has_phone %}
+  <div
+    id="phone-required-modal"
+    class="apk-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="phone-popup-title"
+    aria-describedby="phone-popup-desc"
+    hidden
+  >
+    <div class="apk-modal__backdrop" data-phone-dismiss aria-hidden="true"></div>
+    <div class="apk-modal__dialog" tabindex="-1">
+      <div class="apk-modal__top">
+        <div class="apk-modal__brand">
+          <span class="apk-modal__logo-frame">
+            <img
+              class="apk-modal__logo"
+              src="{{ url_for('static', filename='icons/logo-dark.png') }}"
+              alt=""
+              width="28"
+              height="28"
+            >
+          </span>
+          <span class="section__kicker">Mobile number required</span>
+        </div>
+        <button
+          type="button"
+          class="apk-modal__close"
+          data-phone-dismiss
+          aria-label="Close phone number prompt"
+        >{{ icon("x") }}</button>
+      </div>
+
+      <h2 class="apk-modal__title" id="phone-popup-title">Add your +91 mobile number</h2>
+      <p class="apk-modal__desc" id="phone-popup-desc">
+        Required before listing an item or sending a borrow request. Never shown publicly; shared only after approval.
+      </p>
+
+      <form
+        id="phone-popup-form"
+        method="post"
+        action="{{ url_for('profile.save_phone') }}"
+        data-phone-popup-form
+        novalidate
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-field phone-popup__field" id="phone-popup-field-wrap">
+          <label class="form-label" id="phone-popup-label" for="phone-popup-digits">
+            Mobile number <span class="form-required" aria-hidden="true">*</span>
+          </label>
+          <div class="phone-input-group">
+            <span class="phone-prefix" id="phone-prefix-code" aria-label="Country code +91">+91</span>
+            <input
+              id="phone-popup-digits"
+              name="phone_digits"
+              type="tel"
+              class="form-control phone-input-group__field"
+              inputmode="numeric"
+              autocomplete="tel-national"
+              minlength="10"
+              maxlength="10"
+              pattern="[0-9]{10}"
+              placeholder="9876543210"
+              aria-describedby="phone-popup-hint phone-popup-error"
+              required
+            >
+          </div>
+          <p class="form-hint" id="phone-popup-hint">
+            Country code +91 is fixed. Enter exactly 10 digits.
+          </p>
+          <p class="form-errors" id="phone-popup-error" role="alert" hidden></p>
+        </div>
+
+        <div class="apk-modal__actions">
+          <button type="submit" class="btn btn-primary apk-modal__cta" id="phone-popup-submit">
+            Save number
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary apk-modal__later"
+            data-phone-dismiss
+          >Cancel</button>
+        </div>
+      </form>
     </div>
   </div>
   {% endif %}

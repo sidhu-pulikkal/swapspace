@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from io import BytesIO
 import math
 import os
+import re
 import uuid
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -324,6 +325,25 @@ class SimplePagination:
         self.has_next = page < self.pages
         self.prev_num = page - 1 if self.has_prev else None
         self.next_num = page + 1 if self.has_next else None
+
+
+_INDIAN_10_DIGIT_RE = re.compile(r"^\d{10}$")
+
+
+def user_has_phone(user):
+    """Return True if an authenticated user already has a phone number saved in profile."""
+    return bool(user and getattr(user, "is_authenticated", False) and (user.phone or "").strip())
+
+
+def parse_indian_mobile_digits(raw_digits):
+    """
+    Validate an exact 10-digit Indian mobile input paired with fixed +91 country code.
+    Returns (formatted_phone, error_message).
+    """
+    digits = (raw_digits or "").strip()
+    if not _INDIAN_10_DIGIT_RE.fullmatch(digits):
+        return None, "Enter an exact 10-digit mobile number after +91."
+    return f"+91 {digits}", None
 
 
 def paginate_list(records, page, per_page=12):

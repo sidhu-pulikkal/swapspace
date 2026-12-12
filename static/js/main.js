@@ -58,10 +58,295 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  // 3. Confirm destructive actions and prevent double-submission on forms.
+  // 3. Phone requirement popup (+91 + exact 10 digits) + safe double-submit guard.
+  var phoneModal = document.getElementById("phone-required-modal");
+  var openPhoneModal = null;
+
+  function trapModalTab(dialogEl, event) {
+    if (event.key !== "Tab" || !dialogEl) {
+      return;
+    }
+    var focusables = Array.prototype.slice.call(
+      dialogEl.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])')
+    );
+    if (!focusables.length) {
+      return;
+    }
+    var firstEl = focusables[0];
+    var lastEl = focusables[focusables.length - 1];
+    if (event.shiftKey && (document.activeElement === firstEl || document.activeElement === dialogEl)) {
+      event.preventDefault();
+      lastEl.focus();
+    } else if (!event.shiftKey && document.activeElement === lastEl) {
+      event.preventDefault();
+      firstEl.focus();
+    }
+  }
+
+  if (phoneModal) {
+    var phoneDialog = phoneModal.querySelector(".apk-modal__dialog");
+    var phoneForm = phoneModal.querySelector("[data-phone-popup-form]");
+    var phoneDigitsInput = document.getElementById("phone-popup-digits");
+    var phoneFieldWrap = document.getElementById("phone-popup-field-wrap");
+    var phoneErrorEl = document.getElementById("phone-popup-error");
+    var phoneSubmitBtn = document.getElementById("phone-popup-submit");
+    var listFieldset = document.getElementById("list-phone-fieldset");
+    var listGateBanner = document.getElementById("phone-gate-banner");
+    var requestBlockedBanner = document.getElementById("request-phone-blocked-msg");
+    var requestHint = document.getElementById("request-phone-hint");
+
+    var pendingPhoneSubmitForm = null;
+    var activeGateMode = "";
+    var prevPhoneFocusEl = null;
+
+    function setPhoneFieldError(msg) {
+      if (phoneFieldWrap) {
+        phoneFieldWrap.classList.toggle("form-field--error", Boolean(msg));
+      }
+      if (phoneDigitsInput) {
+        phoneDigitsInput.setAttribute("aria-invalid", msg ? "true" : "false");
+      }
+      if (phoneErrorEl) {
+        phoneErrorEl.textContent = msg || "";
+        phoneErrorEl.hidden = !msg;
+      }
+    }
+
+    function normalizeTenDigits(rawVal) {
+      return String(rawVal || "").replace(/\D/g, "").slice(0, 10);
+    }
+
+    function closePhoneModal(wasSaved) {
+      if (phoneModal.hidden) {
+        return;
+      }
+      phoneModal.hidden = true;
+      document.body.classList.remove("apk-modal-open");
+
+      if (!wasSaved) {
+        // Closing the popup must block listing and requesting until a phone number is saved.
+        pendingPhoneSubmitForm = null;
+        if (listFieldset && document.body.getAttribute("data-user-has-phone") !== "true") {
+          listFieldset.disabled = true;
+        }
+        if (activeGateMode === "request" && requestBlockedBanner) {
+          requestBlockedBanner.hidden = false;
+          var retryRequestBtn = requestBlockedBanner.querySelector("[data-open-phone-modal]");
+          if (retryRequestBtn) {
+            retryRequestBtn.focus();
+            return;
+          }
+        }
+        if (activeGateMode === "list" && listGateBanner) {
+          var retryListBtn = listGateBanner.querySelector("[data-open-phone-modal]");
+          if (retryListBtn) {
+            retryListBtn.focus();
+            return;
+          }
+        }
+        if (prevPhoneFocusEl && typeof prevPhoneFocusEl.focus === "function") {
+          prevPhoneFocusEl.focus();
+        }
+      }
+    }
+
+    openPhoneModal = function (sourceForm, modeLabel) {
+      pendingPhoneSubmitForm = sourceForm || null;
+      activeGateMode = modeLabel || (sourceForm && sourceForm.getAttribute("data-phone-gate")) || "";
+      prevPhoneFocusEl = document.activeElement;
+      setPhoneFieldError("");
+      phoneModal.hidden = false;
+      document.body.classList.add("apk-modal-open");
+      if (phoneDigitsInput) {
+        try {
+          phoneDigitsInput.focus({ preventScroll: true });
+        } catch (_err) {
+          phoneDigitsInput.focus();
+        }
+      } else if (phoneDialog) {
+        phoneDialog.focus();
+      }
+    };
+
+    if (phoneDigitsInput) {
+      phoneDigitsInput.addEventListener("input", function () {
+        var clean = normalizeTenDigits(phoneDigitsInput.value);
+        if (phoneDigitsInput.value !== clean) {
+          phoneDigitsInput.value = clean;
+        }
+        if (clean.length === 10) {
+          setPhoneFieldError("");
+        }
+      });
+
+      phoneDigitsInput.addEventListener("paste", function (event) {
+        if (!event.clipboardData) {
+          return;
+        }
+        event.preventDefault();
+        var pastedDigits = event.clipboardData.getData("text").replace(/\D/g, "");
+        if (pastedDigits.length === 12 && pastedDigits.indexOf("91") === 0) {
+          pastedDigits = pastedDigits.slice(2);
+        } else if (pastedDigits.length === 11 && pastedDigits.indexOf("0") === 0) {
+          pastedDigits = pastedDigits.slice(1);
+        }
+        phoneDigitsInput.value = pastedDigits.slice(0, 10);
+        if (phoneDigitsInput.value.length === 10) {
+          setPhoneFieldError("");
+        }
+      });
+    }
+
+    phoneModal.querySelectorAll("[data-phone-dismiss]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        closePhoneModal(false);
+      });
+    });
+
+    document.querySelectorAll("[data-open-phone-modal]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var mode = btn.getAttribute("data-open-phone-modal") || "";
+        openPhoneModal(null, mode);
+      });
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (phoneModal.hidden) {
+        return;
+      }
+      if (event.key === "Escape") {
+        closePhoneModal(false);
+        return;
+      }
+      trapModalTab(phoneDialog, event);
+    });
+
+    if (phoneForm) {
+      phoneForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var digits = phoneDigitsInput ? normalizeTenDigits(phoneDigitsInput.value) : "";
+        if (phoneDigitsInput) {
+          phoneDigitsInput.value = digits;
+        }
+        if (!/^\d{10}$/.test(digits)) {
+          setPhoneFieldError(
+            digits.length
+              ? "Enter exactly 10 digits (currently " + digits.length + " of 10)."
+              : "Enter your 10-digit mobile number."
+          );
+          if (phoneDigitsInput) {
+            phoneDigitsInput.focus();
+          }
+          return;
+        }
+
+        setPhoneFieldError("");
+        if (phoneSubmitBtn) {
+          phoneSubmitBtn.disabled = true;
+          phoneSubmitBtn.textContent = "Saving...";
+        }
+
+        fetch(phoneForm.getAttribute("action") || "/profile/phone", {
+          method: "POST",
+          body: new FormData(phoneForm),
+          headers: {
+            "X-Requested-With": "XMLHttpRequest",
+            Accept: "application/json"
+          }
+        })
+          .then(function (resp) {
+            return resp
+              .json()
+              .catch(function () {
+                return { ok: false, error: "Could not save phone number. Refresh and try again." };
+              })
+              .then(function (data) {
+                return { statusOk: resp.ok, data: data };
+              });
+          })
+          .then(function (result) {
+            if (!result.statusOk || !result.data || !result.data.ok) {
+              setPhoneFieldError(
+                (result.data && result.data.error) || "Enter an exact 10-digit mobile number."
+              );
+              if (phoneDigitsInput) {
+                phoneDigitsInput.focus();
+              }
+              return;
+            }
+
+            // Phone is now saved in profile: unlock listing/requesting and submit any waiting form.
+            document.body.setAttribute("data-user-has-phone", "true");
+            document.querySelectorAll("[data-phone-gate]").forEach(function (gatedForm) {
+              gatedForm.removeAttribute("data-phone-gate");
+              gatedForm.removeAttribute("data-phone-gate-auto");
+            });
+            if (listFieldset) {
+              listFieldset.disabled = false;
+            }
+            if (listGateBanner) {
+              listGateBanner.hidden = true;
+            }
+            if (requestBlockedBanner) {
+              requestBlockedBanner.hidden = true;
+            }
+            if (requestHint) {
+              requestHint.hidden = true;
+            }
+
+            var formToSubmit = pendingPhoneSubmitForm;
+            pendingPhoneSubmitForm = null;
+            closePhoneModal(true);
+            window.dispatchEvent(new Event("resize"));
+
+            if (formToSubmit) {
+              if (typeof formToSubmit.requestSubmit === "function") {
+                formToSubmit.requestSubmit();
+              } else {
+                formToSubmit.submit();
+              }
+            } else {
+              var titleInput = document.getElementById("title");
+              if (titleInput && !titleInput.disabled) {
+                titleInput.focus();
+              }
+            }
+          })
+          .catch(function () {
+            setPhoneFieldError("Network error while saving your phone number. Please try again.");
+          })
+          .finally(function () {
+            if (phoneSubmitBtn) {
+              phoneSubmitBtn.disabled = false;
+              phoneSubmitBtn.textContent = "Save number";
+            }
+          });
+      });
+    }
+
+    var autoGateForm = document.querySelector('[data-phone-gate="list"][data-phone-gate-auto="true"]');
+    if (autoGateForm && document.body.getAttribute("data-user-has-phone") !== "true") {
+      openPhoneModal(null, "list");
+    }
+  }
+
+  // Confirm destructive actions, enforce phone gate on submission, and prevent double-submission.
   document.addEventListener("submit", function (event) {
     var form = event.target;
     if (!form || form.tagName !== "FORM") {
+      return;
+    }
+    if (event.defaultPrevented || form.hasAttribute("data-phone-popup-form")) {
+      return;
+    }
+    if (
+      form.hasAttribute("data-phone-gate") &&
+      document.body.getAttribute("data-user-has-phone") !== "true"
+    ) {
+      event.preventDefault();
+      if (openPhoneModal) {
+        openPhoneModal(form, form.getAttribute("data-phone-gate") || "");
+      }
       return;
     }
     if (form.dataset.submitting === "true") {
@@ -614,26 +899,16 @@ document.addEventListener("DOMContentLoaded", function () {
         closeApkModal();
         return;
       }
-      if (event.key === "Tab" && dialogPanel) {
-        var focusables = Array.prototype.slice.call(
-          dialogPanel.querySelectorAll('a[href], button:not([disabled])')
-        );
-        if (!focusables.length) {
-          return;
-        }
-        var firstEl = focusables[0];
-        var lastEl = focusables[focusables.length - 1];
-        if (event.shiftKey && (document.activeElement === firstEl || document.activeElement === dialogPanel)) {
-          event.preventDefault();
-          lastEl.focus();
-        } else if (!event.shiftKey && document.activeElement === lastEl) {
-          event.preventDefault();
-          firstEl.focus();
-        }
-      }
+      trapModalTab(dialogPanel, event);
     });
 
+    var hasAutoPhonePrompt = Boolean(
+      document.querySelector('[data-phone-gate="list"][data-phone-gate-auto="true"]') &&
+        document.body.getAttribute("data-user-has-phone") !== "true"
+    );
+
     if (
+      !hasAutoPhonePrompt &&
       !isRunningInDownloadedApp() &&
       isAndroidPhoneBrowser() &&
       navigator.onLine !== false &&

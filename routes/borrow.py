@@ -14,7 +14,7 @@ from wtforms.validators import DataRequired, Length, Optional
 from extensions import db
 from models import BorrowRequest, Item, Notification, Review, utc_now
 from routes.reviews import compute_trust_summary
-from utils import get_ist_timezone, haversine_km
+from utils import get_ist_timezone, haversine_km, user_has_phone
 
 borrow_bp = Blueprint("borrow", __name__, url_prefix="/borrow")
 
@@ -138,42 +138,48 @@ def create_request(item_id):
         abort(403)
 
     form = BorrowRequestForm()
-    existing_pending = db.session.execute(
-        db.select(BorrowRequest.id).where(
-            BorrowRequest.item_id == item.id,
-            BorrowRequest.borrower_id == current_user.id,
-            BorrowRequest.status == "pending",
+    if not user_has_phone(current_user):
+        flash(
+            "Add a +91 10-digit phone number to your profile before sending a borrow request.",
+            "warning",
         )
-    ).scalar_one_or_none()
+    else:
+        existing_pending = db.session.execute(
+            db.select(BorrowRequest.id).where(
+                BorrowRequest.item_id == item.id,
+                BorrowRequest.borrower_id == current_user.id,
+                BorrowRequest.status == "pending",
+            )
+        ).scalar_one_or_none()
 
-    if existing_pending is not None:
-        flash("You already have a pending request for this item.", "warning")
-        return redirect(url_for("borrow.request_detail", request_id=existing_pending))
+        if existing_pending is not None:
+            flash("You already have a pending request for this item.", "warning")
+            return redirect(url_for("borrow.request_detail", request_id=existing_pending))
 
-    if form.validate_on_submit():
-        if _dates_overlap(item.id, form.start_date.data, form.end_date.data):
-            form.start_date.errors.append(
-                "Those dates overlap with an approved booking. Check unavailable dates."
-            )
-        else:
-            req = BorrowRequest(
-                item_id=item.id,
-                borrower_id=current_user.id,
-                start_date=form.start_date.data,
-                end_date=form.end_date.data,
-                message=form.message.data or None,
-                status="pending",
-            )
-            db.session.add(req)
-            db.session.flush()
-            _create_notification(
-                user_id=item.owner_id,
-                message=f"{current_user.name} requested '{item.title}'.",
-                link_url=url_for("borrow.request_detail", request_id=req.id),
-            )
-            db.session.commit()
-            flash("Request sent. The owner will see it in their incoming requests.", "success")
-            return redirect(url_for("borrow.request_detail", request_id=req.id))
+        if form.validate_on_submit():
+            if _dates_overlap(item.id, form.start_date.data, form.end_date.data):
+                form.start_date.errors.append(
+                    "Those dates overlap with an approved booking. Check unavailable dates."
+                )
+            else:
+                req = BorrowRequest(
+                    item_id=item.id,
+                    borrower_id=current_user.id,
+                    start_date=form.start_date.data,
+                    end_date=form.end_date.data,
+                    message=form.message.data or None,
+                    status="pending",
+                )
+                db.session.add(req)
+                db.session.flush()
+                _create_notification(
+                    user_id=item.owner_id,
+                    message=f"{current_user.name} requested '{item.title}'.",
+                    link_url=url_for("borrow.request_detail", request_id=req.id),
+                )
+                db.session.commit()
+                flash("Request sent. The owner will see it in their incoming requests.", "success")
+                return redirect(url_for("borrow.request_detail", request_id=req.id))
 
     distance_km = None
     if current_user.latitude is not None and current_user.longitude is not None:
