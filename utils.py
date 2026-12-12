@@ -342,7 +342,7 @@ def parse_indian_mobile_digits(raw_digits):
     """
     digits = (raw_digits or "").strip()
     if not _INDIAN_10_DIGIT_RE.fullmatch(digits):
-        return None, "Enter an exact 10-digit mobile number after +91."
+        return None, "Enter a valid 10-digit mobile number."
     return f"+91 {digits}", None
 
 

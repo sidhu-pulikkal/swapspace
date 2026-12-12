@@ -140,7 +140,7 @@ def create_request(item_id):
     form = BorrowRequestForm()
     if not user_has_phone(current_user):
         flash(
-            "Add a +91 10-digit phone number to your profile before sending a borrow request.",
+            "Add your mobile number before sending a borrow request.",
             "warning",
         )
     else:

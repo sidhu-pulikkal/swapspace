@@ -437,7 +437,7 @@ def create():
     photo_errors = []
     if request.method == "POST" and not user_has_phone(current_user):
         flash(
-            "Add a +91 10-digit phone number to your profile before listing an item.",
+            "Add your mobile number before listing an item.",
             "warning",
         )
     elif form.validate_on_submit():
@@ -645,7 +645,7 @@ def edit(item_id):
     photo_errors = []
     if request.method == "POST" and not user_has_phone(current_user):
         flash(
-            "Add a +91 10-digit phone number to your profile before listing an item.",
+            "Add your mobile number before listing an item.",
             "warning",
         )
     elif form.validate_on_submit():

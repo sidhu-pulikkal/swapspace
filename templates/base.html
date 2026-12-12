@@ -316,7 +316,7 @@
               height="28"
             >
           </span>
-          <span class="section__kicker">Mobile number required</span>
+          <span class="section__kicker">Profile</span>
         </div>
         <button
           type="button"
@@ -326,9 +326,9 @@
         >{{ icon("x") }}</button>
       </div>
 
-      <h2 class="apk-modal__title" id="phone-popup-title">Add your +91 mobile number</h2>
+      <h2 class="apk-modal__title" id="phone-popup-title">Add number</h2>
       <p class="apk-modal__desc" id="phone-popup-desc">
-        Required before listing an item or sending a borrow request. Never shown publicly; shared only after approval.
+        Required before listing or requesting an item. Shared only after a request is approved.
       </p>
 
       <form
@@ -356,13 +356,10 @@
               maxlength="10"
               pattern="[0-9]{10}"
               placeholder="9876543210"
-              aria-describedby="phone-popup-hint phone-popup-error"
+              aria-describedby="phone-popup-error"
               required
             >
           </div>
-          <p class="form-hint" id="phone-popup-hint">
-            Country code +91 is fixed. Enter exactly 10 digits.
-          </p>
           <p class="form-errors" id="phone-popup-error" role="alert" hidden></p>
         </div>
 

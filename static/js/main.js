@@ -93,7 +93,6 @@ document.addEventListener("DOMContentLoaded", function () {
     var listFieldset = document.getElementById("list-phone-fieldset");
     var listGateBanner = document.getElementById("phone-gate-banner");
     var requestBlockedBanner = document.getElementById("request-phone-blocked-msg");
-    var requestHint = document.getElementById("request-phone-hint");
 
     var pendingPhoneSubmitForm = null;
     var activeGateMode = "";
@@ -231,8 +230,8 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!/^\d{10}$/.test(digits)) {
           setPhoneFieldError(
             digits.length
-              ? "Enter exactly 10 digits (currently " + digits.length + " of 10)."
-              : "Enter your 10-digit mobile number."
+              ? "Enter all 10 digits (" + digits.length + " of 10 entered)."
+              : "Enter a 10-digit mobile number."
           );
           if (phoneDigitsInput) {
             phoneDigitsInput.focus();
@@ -267,7 +266,7 @@ document.addEventListener("DOMContentLoaded", function () {
           .then(function (result) {
             if (!result.statusOk || !result.data || !result.data.ok) {
               setPhoneFieldError(
-                (result.data && result.data.error) || "Enter an exact 10-digit mobile number."
+                (result.data && result.data.error) || "Enter a valid 10-digit mobile number."
               );
               if (phoneDigitsInput) {
                 phoneDigitsInput.focus();
@@ -289,9 +288,6 @@ document.addEventListener("DOMContentLoaded", function () {
             }
             if (requestBlockedBanner) {
               requestBlockedBanner.hidden = true;
-            }
-            if (requestHint) {
-              requestHint.hidden = true;
             }
 
             var formToSubmit = pendingPhoneSubmitForm;

@@ -57,15 +57,14 @@
         <span class="flash__icon">{{ icon("alert-triangle") }}</span>
         <div class="phone-gate-banner__body">
           <p class="flash__text">
-            <strong>Phone number required to list an item.</strong>
-            Add your +91 10-digit mobile number to unlock this form. Closing the popup does not allow listing.
+            <strong>Phone number required.</strong> Add your number to list an item.
           </p>
           <div class="phone-gate-banner__actions">
             <button
               type="button"
               class="btn btn-primary btn-sm"
               data-open-phone-modal="list"
-            >Add +91 number</button>
+            >Add number</button>
             <a class="btn btn-secondary btn-sm" href="{{ url_for('items.browse') }}">Back to browse</a>
           </div>
         </div>
