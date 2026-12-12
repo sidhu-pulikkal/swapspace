@@ -472,6 +472,176 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     }
   }
+
+  // 5. One-time Android phone browser popup inviting link visitors to download the APK.
+  var apkModal = document.getElementById("apk-install-modal");
+  if (apkModal) {
+    var APK_SEEN_KEY = "swapspace_apk_prompt_seen";
+    var IN_APP_SESSION_KEY = "swapspace_in_android_app";
+    var androidPkg = (
+      apkModal.getAttribute("data-android-package") || "app.swapspace.mangaluru"
+    ).toLowerCase();
+
+    function readCookieFlag(name) {
+      try {
+        return document.cookie.split(";").some(function (part) {
+          return part.trim().indexOf(name + "=1") === 0;
+        });
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    function markApkPromptSeen() {
+      try {
+        window.localStorage.setItem(APK_SEEN_KEY, "1");
+      } catch (_err) {}
+      try {
+        document.cookie = APK_SEEN_KEY + "=1; path=/; max-age=31536000; SameSite=Lax";
+      } catch (_err) {}
+    }
+
+    function hasSeenApkPrompt() {
+      try {
+        if (window.localStorage.getItem(APK_SEEN_KEY) === "1") {
+          return true;
+        }
+      } catch (_err) {}
+      return readCookieFlag(APK_SEEN_KEY);
+    }
+
+    function matchesDisplayMode(mode) {
+      return Boolean(
+        window.matchMedia &&
+          window.matchMedia("(display-mode: " + mode + ")").matches
+      );
+    }
+
+    function isRunningInDownloadedApp() {
+      var ref = (document.referrer || "").toLowerCase();
+      if (ref.indexOf("android-app://" + androidPkg) === 0) {
+        try {
+          window.sessionStorage.setItem(IN_APP_SESSION_KEY, "1");
+        } catch (_err) {}
+        return true;
+      }
+      try {
+        if (window.sessionStorage.getItem(IN_APP_SESSION_KEY) === "1") {
+          return true;
+        }
+      } catch (_err) {}
+
+      // Installed TWA and installed PWAs run outside normal browser tabs in standalone modes.
+      if (
+        matchesDisplayMode("standalone") ||
+        matchesDisplayMode("fullscreen") ||
+        matchesDisplayMode("minimal-ui") ||
+        matchesDisplayMode("window-controls-overlay") ||
+        window.navigator.standalone === true
+      ) {
+        try {
+          window.sessionStorage.setItem(IN_APP_SESSION_KEY, "1");
+        } catch (_err) {}
+        return true;
+      }
+      return false;
+    }
+
+    function isAndroidPhoneBrowser() {
+      var ua = navigator.userAgent || "";
+      if (!/android/i.test(ua) || /iphone|ipad|ipod/i.test(ua)) {
+        return false;
+      }
+      if (
+        navigator.userAgentData &&
+        navigator.userAgentData.platform === "Android" &&
+        navigator.userAgentData.mobile === false
+      ) {
+        return false;
+      }
+      var hasMobileToken = /mobile/i.test(ua);
+      var shortestScreenEdge = Math.min(window.screen.width || 999, window.screen.height || 999);
+      return hasMobileToken || shortestScreenEdge <= 600;
+    }
+
+    var dialogPanel = apkModal.querySelector(".apk-modal__dialog");
+    var downloadLink = apkModal.querySelector("[data-apk-download]");
+    var previousFocusEl = null;
+
+    function closeApkModal() {
+      if (apkModal.hidden) {
+        return;
+      }
+      markApkPromptSeen();
+      apkModal.hidden = true;
+      document.body.classList.remove("apk-modal-open");
+      if (previousFocusEl && typeof previousFocusEl.focus === "function") {
+        previousFocusEl.focus();
+      }
+    }
+
+    function openApkModal() {
+      markApkPromptSeen();
+      previousFocusEl = document.activeElement;
+      apkModal.hidden = false;
+      document.body.classList.add("apk-modal-open");
+      if (dialogPanel) {
+        try {
+          dialogPanel.focus({ preventScroll: true });
+        } catch (_err) {
+          dialogPanel.focus();
+        }
+      }
+    }
+
+    apkModal.querySelectorAll("[data-apk-dismiss]").forEach(function (el) {
+      el.addEventListener("click", closeApkModal);
+    });
+
+    if (downloadLink) {
+      downloadLink.addEventListener("click", function () {
+        markApkPromptSeen();
+        // Close after letting the browser initiate the APK file download cleanly.
+        window.setTimeout(closeApkModal, 150);
+      });
+    }
+
+    document.addEventListener("keydown", function (event) {
+      if (apkModal.hidden) {
+        return;
+      }
+      if (event.key === "Escape") {
+        closeApkModal();
+        return;
+      }
+      if (event.key === "Tab" && dialogPanel) {
+        var focusables = Array.prototype.slice.call(
+          dialogPanel.querySelectorAll('a[href], button:not([disabled])')
+        );
+        if (!focusables.length) {
+          return;
+        }
+        var firstEl = focusables[0];
+        var lastEl = focusables[focusables.length - 1];
+        if (event.shiftKey && (document.activeElement === firstEl || document.activeElement === dialogPanel)) {
+          event.preventDefault();
+          lastEl.focus();
+        } else if (!event.shiftKey && document.activeElement === lastEl) {
+          event.preventDefault();
+          firstEl.focus();
+        }
+      }
+    });
+
+    if (
+      !isRunningInDownloadedApp() &&
+      isAndroidPhoneBrowser() &&
+      navigator.onLine !== false &&
+      !hasSeenApkPrompt()
+    ) {
+      openApkModal();
+    }
+  }
 });
 
 // Register the minimal offline-fallback service worker for Android PWA / TWA support.

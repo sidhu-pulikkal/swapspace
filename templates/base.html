@@ -235,6 +235,64 @@
     </div>
   </footer>
 
+  {% if android_apk_url and request.endpoint != 'offline' and not is_android_app_request %}
+  <div
+    id="apk-install-modal"
+    class="apk-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="apk-popup-title"
+    aria-describedby="apk-popup-desc"
+    data-android-package="{{ android_package_name }}"
+    hidden
+  >
+    <div class="apk-modal__backdrop" data-apk-dismiss aria-hidden="true"></div>
+    <div class="apk-modal__dialog" tabindex="-1">
+      <div class="apk-modal__top">
+        <div class="apk-modal__brand">
+          <span class="apk-modal__logo-frame">
+            <img
+              class="apk-modal__logo"
+              src="{{ url_for('static', filename='icons/logo-dark.png') }}"
+              alt=""
+              width="28"
+              height="28"
+            >
+          </span>
+          <span class="section__kicker">Android app</span>
+        </div>
+        <button
+          type="button"
+          class="apk-modal__close"
+          data-apk-dismiss
+          aria-label="Close download prompt"
+        >{{ icon("x") }}</button>
+      </div>
+
+      <h2 class="apk-modal__title" id="apk-popup-title">Get the SWAPSPACE app</h2>
+      <p class="apk-modal__desc" id="apk-popup-desc">
+        Download the Android app to open nearby items, maps, and borrow requests straight from your phone.
+      </p>
+
+      <div class="apk-modal__actions">
+        <a
+          class="btn btn-primary apk-modal__cta"
+          href="{{ android_apk_url }}"
+          download="swapspace.apk"
+          data-apk-download
+        >Download app</a>
+        <button
+          type="button"
+          class="btn btn-secondary apk-modal__later"
+          data-apk-dismiss
+        >Not now</button>
+      </div>
+
+      <p class="apk-modal__meta muted-text">Android 7.0+ · Signed APK v1.0.1</p>
+    </div>
+  </div>
+  {% endif %}
+
   <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>

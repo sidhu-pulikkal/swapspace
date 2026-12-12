@@ -202,10 +202,17 @@ def create_app(config_class=Config):
         except Exception:
             return jsonify({"status": "degraded", "database": "unavailable"}), 503
 
+    def _android_app_state():
+        """Return (package_name, is_webview_app_request) without trusting client JS alone."""
+        package_name = app.config.get("ANDROID_PACKAGE_NAME") or "app.swapspace.mangaluru"
+        requested_with = (request.headers.get("X-Requested-With") or "").strip().lower()
+        return package_name, (requested_with == package_name.lower())
+
     @app.context_processor
     def inject_shared_template_context():
         """Make unread in-app notification count and app environment available in templates."""
         app_env = app.config.get("APP_ENV", "development")
+        android_package_name, is_android_app_request = _android_app_state()
         unread_count = 0
         if current_user.is_authenticated:
             from models import Notification
@@ -225,6 +232,8 @@ def create_app(config_class=Config):
             "app_env": app_env,
             "google_oauth_enabled": app.extensions.get("swapspace_google_oauth") is not None,
             "android_apk_url": app.config.get("ANDROID_APK_URL") or "",
+            "android_package_name": android_package_name,
+            "is_android_app_request": is_android_app_request,
             "og_image_url": request.url_root.rstrip("/") + url_for("static", filename="icons/og-share.png"),
         }
 
@@ -237,13 +246,14 @@ def create_app(config_class=Config):
         response.headers.setdefault(
             "Permissions-Policy", "camera=(), microphone=(), geolocation=(self)"
         )
+        _, is_android_app_request = _android_app_state()
         if request.endpoint == "service_worker":
             response.headers["Cache-Control"] = "no-cache"
         elif request.endpoint in ("assetlinks", "manifest"):
             response.headers["Cache-Control"] = "public, max-age=300"
         elif request.path.startswith("/static/") or request.endpoint == "favicon":
             response.headers.setdefault("Cache-Control", "public, max-age=3600")
-        elif current_user.is_authenticated:
+        elif is_android_app_request or current_user.is_authenticated:
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
