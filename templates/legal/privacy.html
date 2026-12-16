@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy Policy — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section legal-page" aria-labelledby="privacy-heading">
+  <div class="page-header">
+    <p class="section__kicker">Legal</p>
+    <h1 id="privacy-heading">Privacy Policy</h1>
+    <p class="page-subtitle">
+      Last updated: 16 December 2026 · Aligned with India's Digital Personal Data Protection Act, 2023
+    </p>
+  </div>
+
+  <article class="panel panel--narrow legal-panel">
+    <p class="legal-lead">
+      SWAPSPACE collects only the personal data strictly needed to run peer-to-peer item borrowing in Mangaluru. We do not sell user data or run third-party advertising trackers.
+    </p>
+
+    <section class="legal-section">
+      <h2>1. Data We Collect</h2>
+      <ul class="plain-list">
+        <li><strong>Account details:</strong> Full name, email address, and encrypted password hash (or verified Google Sign-In profile email and name).</li>
+        <li><strong>Private mobile number:</strong> Your +91 10-digit phone number saved when updating your profile, listing an item, or sending a borrow request.</li>
+        <li><strong>Approximate neighbourhood area:</strong> Your selected area label and map coordinates, always displayed publicly only as an approximate kilometre distance (<code>approx. X.X km</code>).</li>
+        <li><strong>Listings &amp; exchanges:</strong> Item descriptions, pricing/deposit terms, duration limits, uploaded item photos (camera EXIF/GPS metadata is stripped before saving), borrow requests, handover statuses, ratings, reports, and support messages.</li>
+        <li><strong>Essential cookies:</strong> An <code>HttpOnly</code> login session cookie (plus an optional 30-day "Keep me logged in" cookie if selected) and a local browser dismissal flag for the one-time Android app download prompt.</li>
+      </ul>
+    </section>
+
+    <section class="legal-section">
+      <h2>2. When Information Is Shared</h2>
+      <ul class="plain-list">
+        <li><strong>Never shown publicly:</strong> Your email address, private phone number, and raw coordinates never appear on public profiles or listings.</li>
+        <li><strong>Post-approval contact reveal:</strong> Your +91 mobile number is shared exclusively with the other party to an exchange <strong>only after</strong> the Owner approves a borrow request, so pickup and return can be coordinated.</li>
+        <li><strong>Service infrastructure:</strong> SWAPSPACE runs on cloud hosting and database infrastructure (Vercel, PostgreSQL/MySQL, and Vercel Blob when cloud photo storage is active), loads OpenStreetMap tiles when using location picker pages, and connects to Google OAuth only if you choose "Continue with Google".</li>
+        <li><strong>Lawful requests:</strong> Records may be disclosed where strictly required by a valid Indian court order or competent authority under Indian law.</li>
+      </ul>
+    </section>
+
+    <section class="legal-section">
+      <h2>3. Your Rights &amp; Contact</h2>
+      <p>
+        Under the <strong>Digital Personal Data Protection Act, 2023 ("DPDP Act")</strong>, you can access or update your name, phone number, and approximate area anytime on <a href="{{ url_for('profile.edit') }}">Edit profile</a>, delete your listings or photos under <a href="{{ url_for('items.my_items') }}">My items</a>, or request data correction, consent withdrawal, or account deletion by contacting us via <a href="{{ url_for('support.index') }}">Support</a> or <a href="mailto:swapspaceadmin@gmail.com">swapspaceadmin@gmail.com</a>.
+      </p>
+      <p class="legal-updated-note muted-text">
+        Read our <a href="{{ url_for('main.terms') }}">Terms and Conditions</a> for full borrowing and platform rules.
+      </p>
+    </section>
+  </article>
+</section>
+{% endblock %}

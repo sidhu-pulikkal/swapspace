@@ -34,6 +34,12 @@
 
     {% include "auth/_google_option.html" %}
 
+    <p class="auth-legal-note muted-text">
+      By signing in, you agree to our
+      <a href="{{ url_for('main.terms') }}">Terms and Conditions</a> and
+      <a href="{{ url_for('main.privacy') }}">Privacy Policy</a>.
+    </p>
+
     <p class="auth-panel__footer">
       New to SWAPSPACE?
       <a href="{{ url_for('auth.register') }}">Register</a>

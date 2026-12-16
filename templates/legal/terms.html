@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Terms and Conditions — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section legal-page" aria-labelledby="terms-heading">
+  <div class="page-header">
+    <p class="section__kicker">Legal</p>
+    <h1 id="terms-heading">Terms and Conditions</h1>
+    <p class="page-subtitle">
+      Last updated: 16 December 2026 · Jurisdiction: Mangaluru, Karnataka, India
+    </p>
+  </div>
+
+  <article class="panel panel--narrow legal-panel">
+    <p class="legal-lead">
+      These Terms and Conditions ("Terms") govern your use of the <strong>SWAPSPACE</strong> website and Android application (collectively, the "Platform"). By registering, signing in with Google, listing an item, or requesting to borrow an item, you agree to be bound by these Terms under applicable laws of the Republic of India.
+    </p>
+
+    <nav class="legal-toc" aria-label="Terms sections">
+      <p class="legal-toc__title">Sections</p>
+      <ol class="legal-toc__list">
+        <li><a href="#sec-acceptance">Acceptance &amp; electronic contract</a></li>
+        <li><a href="#sec-eligibility">Eligibility</a></li>
+        <li><a href="#sec-intermediary">Intermediary role &amp; no warranties</a></li>
+        <li><a href="#sec-accounts">Accounts, phone privacy &amp; security</a></li>
+        <li><a href="#sec-bailment">Borrowing as peer-to-peer bailment</a></li>
+        <li><a href="#sec-payments">Pricing, security deposits &amp; zero platform payments</a></li>
+        <li><a href="#sec-handover">Safe in-person handovers</a></li>
+        <li><a href="#sec-prohibited">Prohibited items &amp; acceptable use</a></li>
+        <li><a href="#sec-content">Photos, reviews, trust scores &amp; moderation</a></li>
+        <li><a href="#sec-privacy">Personal data &amp; DPDP Act rights</a></li>
+        <li><a href="#sec-liability">Disclaimers, liability &amp; indemnity</a></li>
+        <li><a href="#sec-support">Support, complaints &amp; termination</a></li>
+        <li><a href="#sec-law">Governing law &amp; dispute resolution</a></li>
+      </ol>
+    </nav>
+
+    <section class="legal-section" id="sec-acceptance">
+      <h2>1. Acceptance of Terms and Electronic Contract</h2>
+      <p>
+        Under <strong>Section 10A of the Information Technology Act, 2000</strong>, clicking "Create account", "Continue with Google", listing an item, or sending a borrow request constitutes valid electronic acceptance of these Terms. These Terms incorporate our <a href="{{ url_for('main.privacy') }}">Privacy Policy</a>. If you do not agree with any provision, please discontinue using SWAPSPACE immediately.
+      </p>
+    </section>
+
+    <section class="legal-section" id="sec-eligibility">
+      <h2>2. Eligibility</h2>
+      <p>
+        To use SWAPSPACE independently, you must be at least <strong>18 years of age</strong> and legally competent to enter into a binding contract under <strong>Section 11 of the Indian Contract Act, 1872</strong>.
+      </p>
+      <p>
+        Individuals under 18 may participate only under the direct supervision and consent of a parent or lawful guardian through the guardian's account, and the guardian remains fully responsible for item care, timely return, fees, and any resulting damage or loss. Users whose accounts have been suspended are prohibited from creating replacement accounts.
+      </p>
+    </section>
+
+    <section class="legal-section" id="sec-intermediary">
+      <h2>3. Platform Role and Intermediary Safe Harbour</h2>
+      <p>
+        SWAPSPACE operates strictly as an online <strong>"intermediary"</strong> within the meaning of <strong>Section 2(1)(w)</strong> and <strong>Section 79 of the Information Technology Act, 2000</strong>, read with the <strong>Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021</strong> ("IT Rules, 2021").
+      </p>
+      <p>SWAPSPACE connects local students and neighbours for peer-to-peer borrowing and does <strong>not</strong>:</p>
+      <ul class="plain-list">
+        <li>own, stock, inspect, test, service, insure, transport, or guarantee any item listed on the Platform;</li>
+        <li>become a party to any lending, borrowing, or deposit arrangement between an Owner and a Borrower;</li>
+        <li>run government-ID background checks or guarantee user identity, item safety, or lawful ownership; or</li>
+        <li>provide insurance, loss protection, or reimbursement guarantees for damaged or unreturned items.</li>
+      </ul>
+      <p>
+        Trust Scores, condition tags (<code>Like new</code>, <code>Good</code>, <code>Fair</code>), and approximate distances (<code>approx. X.X km</code>) are informational indicators generated from member activity and approximate area coordinates.
+      </p>
+    </section>
+
+    <section class="legal-section" id="sec-accounts">
+      <h2>4. Accounts, Mobile Number Requirement, and Privacy Rules</h2>
+      <ul class="plain-list">
+        <li><strong>Accurate registration details:</strong> You must provide truthful profile information and maintain only one active personal account.</li>
+        <li><strong>Mandatory +91 mobile number:</strong> A valid 10-digit Indian mobile number is required before listing an item or sending a borrow request. Your phone number stays hidden publicly and is shown strictly to the other party only after a borrow request reaches <strong>Approved</strong> status.</li>
+        <li><strong>Approximate location only:</strong> Public pages show only your selected neighbourhood label and approximate distance (<code>approx. km</code>). Never publish residential door numbers, hostel room numbers, or third-party contact numbers inside public titles, descriptions, or item photos.</li>
+        <li><strong>Session responsibility:</strong> You are responsible for keeping your password private and logging out after using shared college lab or public computers, particularly when using the 30-day "Keep me logged in" option.</li>
+      </ul>
+    </section>
+
+    <section class="legal-section" id="sec-bailment">
+      <h2>5. Direct Peer-to-Peer Contract of Bailment (Indian Contract Act, 1872)</h2>
+      <p>
+        Whenever an Owner approves a borrow request, a direct bilateral contract of <strong>Bailment</strong> under <strong>Sections 148 to 171 of the Indian Contract Act, 1872</strong> is formed exclusively between the Owner (<strong>Bailor</strong>) and the Borrower (<strong>Bailee</strong>).
+      </p>
+      <ul class="plain-list">
+        <li><strong>Possession only (Section 148):</strong> Temporary possession transfers strictly from the approved <strong>Start date</strong> through the <strong>End date</strong> (within the Owner's chosen duration limit — either a custom maximum day cap or <strong>No limit</strong>). Legal ownership stays with the Owner at all times.</li>
+        <li><strong>Owner disclosure of faults (Section 150):</strong> Owners must honestly state item condition, include essential instructions, and disclose any known defects before handover. Under Section 150, an Owner may be directly liable for harm resulting from known faults that were withheld from the Borrower.</li>
+        <li><strong>Borrower duty of care (Sections 151 &amp; 152):</strong> Borrowers must take at least as much care of borrowed property as a person of ordinary prudence would take of their own similar belongings. Negligence, mishandling, water/physical damage, or careless loss makes the Borrower directly liable to compensate the Owner.</li>
+        <li><strong>No unauthorised use or sub-lending (Section 154):</strong> Borrowers must use items strictly for ordinary permitted use and must never pledge, sell, pawn, sub-lend, transfer to third parties, or modify items without written consent. Under Section 154, unauthorised use creates strict liability even for accidental loss.</li>
+        <li><strong>Timely return without demand (Sections 160 &amp; 161):</strong> Borrowers must return the item cleanly on or before the approved <strong>End date</strong> without waiting for reminders. Under Section 161, if an item becomes <strong>Overdue</strong> through Borrower fault, the Borrower bears responsibility for any subsequent loss or deterioration from any cause whatsoever.</li>
+      </ul>
+    </section>
+
+    <section class="legal-section" id="sec-payments">
+      <h2>6. Pricing, Optional Security Deposits, and Zero Platform Payments</h2>
+      <p>
+        Owners may list items as <strong>Free</strong> or <strong>Paid</strong> (<code>₹</code> per day) and may optionally require a refundable <strong>Security Deposit</strong> (<code>₹</code>).
+      </p>
+      <p>
+        <strong>No platform escrow or payment processing:</strong> SWAPSPACE does not collect, hold, escrow, deduct, or transfer money via UPI, cards, or bank accounts. All daily charges and refundable deposits are exchanged and settled directly between Owner and Borrower at pickup and return. Both parties should inspect the item together at handover and return and retain direct payment receipts (such as UPI screenshots) where money is exchanged. Each user is solely responsible for any tax compliance applicable under Indian law.
+      </p>
+    </section>
+
+    <section class="legal-section" id="sec-handover">
+      <h2>7. Safety Guidelines for In-Person Handovers</h2>
+      <p>
+        Always arrange physical pickups and returns during daytime in familiar, well-lit campus spaces (such as library entrances, college common areas, or gated security points) or busy public places. Owners should mark <strong>Handed over</strong> only at physical handover and <strong>Returned</strong> only after verifying the returned condition.
+      </p>
+    </section>
+
+    <section class="legal-section" id="sec-prohibited">
+      <h2>8. Prohibited Items and Acceptable Use (IT Rules, 2021)</h2>
+      <p>You may never list, promote, or request stolen, lost, pirated, or counterfeit property; firearms, weapons, or hazardous materials restricted under the <strong>Arms Act, 1959</strong>; narcotics, psychotropic substances, alcohol, tobacco, e-cigarettes, or controlled drugs; exam-leak devices, unauthorised surveillance tools, or third-party government IDs.</p>
+      <p>Pursuant to <strong>Rule 3(1)(b) of the IT Rules, 2021</strong> and the <strong>Bharatiya Nyaya Sanhita, 2023 ("BNS")</strong>, you agree not to host, upload, or send any listing, photo, review, note, or support message that:</p>
+      <ul class="plain-list">
+        <li>belongs to another person without lawful right or permission to lend;</li>
+        <li>is defamatory, obscene, pornographic, harassing, invasive of privacy, or harmful to minors;</li>
+        <li>infringes copyright, trademarks, patents, or proprietary rights;</li>
+        <li>deceives or misleads other members, impersonates any person, or promotes fraud or illegal gambling;</li>
+        <li>threatens the sovereignty, integrity, security, or public order of India, or incites any cognisable offence; or</li>
+        <li>contains malware, automated scrapers, credential stuffing tools, or code intended to disrupt SWAPSPACE.</li>
+      </ul>
+    </section>
+
+    <section class="legal-section" id="sec-content">
+      <h2>9. Uploaded Photos, Reviews, Trust Scores, and Moderation</h2>
+      <ul class="plain-list">
+        <li><strong>Photos:</strong> Listings accept up to 4 real photos of the item (<code>jpg</code>, <code>png</code>, <code>webp</code>, max 3 MB each). SWAPSPACE automatically strips camera EXIF/GPS metadata during upload. You grant SWAPSPACE a limited, non-exclusive, royalty-free licence solely to host, display, and moderate your uploaded content.</li>
+        <li><strong>Honest reviews:</strong> After an item is marked <strong>Returned</strong>, each side may submit one honest review (1–5 stars and a brief comment). Coordinated review manipulation or coercion is prohibited.</li>
+        <li><strong>Trust Scores &amp; moderation:</strong> Trust Scores start at 50 and reflect completed exchanges, ratings, and upheld reports (accounts with fewer than 3 reviews appear as <code>New member</code>). Administrators may remove listings, dismiss or uphold reports (<code>-10</code> Trust Score penalty per upheld report, up to <code>-30</code>), and suspend accounts that breach these Terms.</li>
+      </ul>
+    </section>
+
+    <section class="legal-section" id="sec-privacy">
+      <h2>10. Personal Data Protection and Lawful Disclosure</h2>
+      <p>
+        Personal data is handled in line with the <strong>Digital Personal Data Protection Act, 2023 ("DPDP Act")</strong> as explained in our <a href="{{ url_for('main.privacy') }}">Privacy Policy</a>. You may view or edit your profile details anytime and request correction or erasure via <a href="{{ url_for('support.index') }}">Support</a> or email. Upon receiving a valid court order or written direction from an authorised government agency under Section 79(3)(b) of the IT Act, 2000 or the <strong>Bharatiya Nagarik Suraksha Sanhita, 2023 ("BNSS")</strong>, SWAPSPACE may preserve or disclose relevant records as legally mandated.
+      </p>
+    </section>
+
+    <section class="legal-section" id="sec-liability">
+      <h2>11. Disclaimers, Limitation of Liability, and Indemnity</h2>
+      <p>
+        To the maximum extent permitted under Indian law, SWAPSPACE is provided strictly on an <strong>"AS IS"</strong> and <strong>"AS AVAILABLE"</strong> basis without warranties of continuous availability, item quality, or fitness for any purpose. SWAPSPACE and its developers/maintainers are not liable for any property loss, personal injury, theft, late return, unrefunded deposit, fee dispute, or indirect/consequential loss arising out of peer-to-peer exchanges.
+      </p>
+      <p>
+        You agree to indemnify and hold harmless SWAPSPACE and its maintainers against claims, damages, losses, or legal costs arising from your breach of these Terms, unsafe or unlawful items you list, damage or non-return of borrowed property, or violation of third-party rights or Indian law.
+      </p>
+    </section>
+
+    <section class="legal-section" id="sec-support">
+      <h2>12. Support, Account Termination, and Contact</h2>
+      <p>
+        You may stop using SWAPSPACE and request account closure or data erasure at any time once all active exchanges are settled and returned. We may suspend or restrict accounts immediately for abuse, fraud, refusal to return items, or breach of these Terms.
+      </p>
+      <p>
+        For questions, listing reports, data requests, or complaints, contact SWAPSPACE via the <a href="{{ url_for('support.index') }}">Support</a> page while signed in or by emailing <a href="mailto:swapspaceadmin@gmail.com">swapspaceadmin@gmail.com</a>.
+      </p>
+    </section>
+
+    <section class="legal-section" id="sec-law">
+      <h2>13. Governing Law and Dispute Resolution</h2>
+      <p>
+        These Terms are governed by the laws of the <strong>Republic of India</strong>. Users are encouraged to resolve peer-to-peer handover or return disagreements amicably first, preserving in-app timeline records. For unresolved civil claims (such as compensation or non-return), parties retain their remedies under Indian contract law (or criminal remedies under the <strong>Bharatiya Nyaya Sanhita, 2023</strong> where applicable). Subject to any mutually agreed arbitration seated in Mangaluru under the <strong>Arbitration and Conciliation Act, 1996</strong>, courts in <strong>Mangaluru, Dakshina Kannada, Karnataka, India</strong> hold exclusive jurisdiction.
+      </p>
+      <p class="legal-updated-note muted-text">
+        We may revise these Terms periodically as SWAPSPACE evolves; continued use after updates are posted constitutes acceptance of the revised Terms.
+      </p>
+    </section>
+  </article>
+</section>
+{% endblock %}

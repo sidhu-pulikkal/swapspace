@@ -27,3 +27,15 @@ def home():
         .all()
     )
     return render_template("home.html", recent_items=recent_items)
+
+
+@main_bp.route("/terms")
+def terms():
+    """Render SWAPSPACE Terms and Conditions governed by Indian law."""
+    return render_template("legal/terms.html")
+
+
+@main_bp.route("/privacy")
+def privacy():
+    """Render SWAPSPACE Privacy Policy aligned with the DPDP Act, 2023."""
+    return render_template("legal/privacy.html")

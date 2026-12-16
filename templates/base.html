@@ -222,6 +222,8 @@
             <li><a href="{{ url_for('items.create') }}">List an item</a></li>
             <li><a href="{{ url_for('reviews.how_trust_works') }}">How trust works</a></li>
             <li><a href="{{ url_for('support.index') }}">Support</a></li>
+            <li><a href="{{ url_for('main.terms') }}">Terms and Conditions</a></li>
+            <li><a href="{{ url_for('main.privacy') }}">Privacy Policy</a></li>
             <li><a href="{{ android_apk_url }}" download="swapspace.apk">Android App (APK)</a></li>
             {% if current_user.is_authenticated %}
               <li><a href="{{ url_for('borrow.my_requests') }}">My requests</a></li>
