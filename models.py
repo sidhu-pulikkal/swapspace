@@ -54,18 +54,24 @@ def ensure_schema_columns():
     dialect_name = db.engine.dialect.name
     if inspector.has_table("items"):
         item_columns = {col["name"] for col in inspector.get_columns("items")}
-        if "security_deposit" not in item_columns:
+        extra_item_cols = (
+            ("security_deposit", "NUMERIC(10, 2)"),
+            ("max_borrow_days", "INTEGER"),
+        )
+        for col_name, col_type in extra_item_cols:
+            if col_name in item_columns:
+                continue
             ddl = (
-                "ALTER TABLE items ADD COLUMN IF NOT EXISTS security_deposit NUMERIC(10, 2)"
+                f"ALTER TABLE items ADD COLUMN IF NOT EXISTS {col_name} {col_type}"
                 if dialect_name == "postgresql"
-                else "ALTER TABLE items ADD COLUMN security_deposit NUMERIC(10, 2)"
+                else f"ALTER TABLE items ADD COLUMN {col_name} {col_type}"
             )
             try:
                 with db.engine.begin() as conn:
                     conn.execute(text(ddl))
             except OperationalError:
                 refreshed = {col["name"] for col in sa_inspect(db.engine).get_columns("items")}
-                if "security_deposit" not in refreshed:
+                if col_name not in refreshed:
                     raise
     _upgrade_coord_precision(inspector, "users", dialect_name)
     _upgrade_coord_precision(inspector, "items", dialect_name)
@@ -190,6 +196,7 @@ class Item(db.Model):
     mode = db.Column(db.String(10), nullable=False)
     price_per_day = db.Column(db.Numeric(10, 2), nullable=True)
     security_deposit = db.Column(db.Numeric(10, 2), nullable=True)
+    max_borrow_days = db.Column(db.Integer, nullable=True)
     area_label = db.Column(db.String(120), nullable=False)
     latitude = db.Column(db.Numeric(8, 6), nullable=False)
     longitude = db.Column(db.Numeric(9, 6), nullable=False)

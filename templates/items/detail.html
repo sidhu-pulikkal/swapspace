@@ -82,7 +82,7 @@
       <h1 class="detail-title">{{ item.title }}</h1>
 
       <p class="detail-meta tabular">
-        {{ item.category }} · Condition: {{ item.condition|replace("_", " ")|capitalize }}
+        {{ item.category }} · Condition: {{ item.condition|replace("_", " ")|capitalize }} · {% if item.max_borrow_days %}Max {{ item.max_borrow_days }} day{{ "" if item.max_borrow_days == 1 else "s" }}{% else %}No day limit{% endif %}
       </p>
       <p class="detail-meta tabular">
         <span class="inline-icon-text">
@@ -189,6 +189,7 @@
           data-mode="{{ item.mode }}"
           data-rate="{{ item.price_per_day or 0 }}"
           data-deposit="{{ item.security_deposit or 0 }}"
+          data-max-days="{{ item.max_borrow_days or '' }}"
           {% if not user_has_phone %}data-phone-gate="request"{% endif %}
           novalidate
         >
@@ -197,7 +198,12 @@
           <fieldset class="form-fieldset">
             <legend class="form-fieldset__legend">Borrow dates</legend>
             {{ form_field(request_form.start_date, required=True) }}
-            {{ form_field(request_form.end_date, required=True, hint="Up to 7 days inclusive.") }}
+            {% if item.max_borrow_days %}
+              {% set end_date_hint = "Up to " ~ item.max_borrow_days ~ " day" ~ ("" if item.max_borrow_days == 1 else "s") ~ " inclusive." %}
+            {% else %}
+              {% set end_date_hint = "No maximum day limit set by owner." %}
+            {% endif %}
+            {{ form_field(request_form.end_date, required=True, hint=end_date_hint) }}
           </fieldset>
 
           <fieldset class="form-fieldset">
@@ -217,6 +223,16 @@
                   Free
                 {% else %}
                   {{ item.price_per_day|inr }} per day
+                {% endif %}
+              </span>
+            </div>
+            <div class="borrow-summary__row">
+              <span>Max borrow</span>
+              <span class="tabular">
+                {% if item.max_borrow_days %}
+                  Up to {{ item.max_borrow_days }} day{{ "" if item.max_borrow_days == 1 else "s" }}
+                {% else %}
+                  No limit
                 {% endif %}
               </span>
             </div>

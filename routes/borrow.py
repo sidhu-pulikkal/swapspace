@@ -45,6 +45,10 @@ def _dates_overlap(item_id, start_date, end_date, exclude_request_id=None):
 class BorrowRequestForm(FlaskForm):
     """Form for submitting a borrow request on an active item."""
 
+    def __init__(self, max_borrow_days=None, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.max_borrow_days = max_borrow_days
+
     start_date = DateField(
         "Start date",
         format="%Y-%m-%d",
@@ -76,9 +80,14 @@ class BorrowRequestForm(FlaskForm):
         if self.end_date.data < self.start_date.data:
             self.end_date.errors.append("End date cannot be before the start date.")
             ok = False
-        elif (self.end_date.data - self.start_date.data).days + 1 > 7:
-            self.end_date.errors.append("You can borrow an item for at most 7 days.")
-            ok = False
+        elif self.max_borrow_days is not None:
+            duration_days = (self.end_date.data - self.start_date.data).days + 1
+            if duration_days > self.max_borrow_days:
+                day_word = "day" if self.max_borrow_days == 1 else "days"
+                self.end_date.errors.append(
+                    f"Owner allows borrowing this item for at most {self.max_borrow_days} {day_word}."
+                )
+                ok = False
         return ok
 
 
@@ -137,7 +146,7 @@ def create_request(item_id):
     if item.owner_id == current_user.id:
         abort(403)
 
-    form = BorrowRequestForm()
+    form = BorrowRequestForm(max_borrow_days=item.max_borrow_days)
     if not user_has_phone(current_user):
         flash(
             "Add your mobile number before sending a borrow request.",

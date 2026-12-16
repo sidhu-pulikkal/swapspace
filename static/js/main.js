@@ -373,17 +373,21 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
 
-  // Toggle daily price field emphasis on item create/edit form when mode changes.
-  var modeSelect = document.getElementById("mode");
-  var priceWrapper = document.getElementById("price-field-wrapper");
-  if (modeSelect && priceWrapper) {
-    function syncModeField() {
-      var isPaid = modeSelect.value === "paid";
-      priceWrapper.hidden = !isPaid;
+  // Toggle price and max borrow days fields on item create/edit form cleanly.
+  function bindSelectToggle(selectId, wrapperId, targetValue) {
+    var selectEl = document.getElementById(selectId);
+    var wrapperEl = document.getElementById(wrapperId);
+    if (!selectEl || !wrapperEl) {
+      return;
     }
-    syncModeField();
-    modeSelect.addEventListener("change", syncModeField);
+    function syncField() {
+      wrapperEl.hidden = selectEl.value !== targetValue;
+    }
+    syncField();
+    selectEl.addEventListener("change", syncField);
   }
+  bindSelectToggle("mode", "price-field-wrapper", "paid");
+  bindSelectToggle("borrow_limit_type", "max-days-field-wrapper", "limited");
 
   // Collapsible filter drawer on mobile for Browse page.
   var filterToggle = document.getElementById("filter-toggle");
@@ -429,6 +433,8 @@ document.addEventListener("DOMContentLoaded", function () {
     var modeVal = borrowForm.getAttribute("data-mode") || "free";
     var rateVal = parseFloat(borrowForm.getAttribute("data-rate") || "0") || 0;
     var depositVal = parseFloat(borrowForm.getAttribute("data-deposit") || "0") || 0;
+    var rawMaxDays = borrowForm.getAttribute("data-max-days") || "";
+    var maxDaysVal = rawMaxDays ? parseInt(rawMaxDays, 10) : null;
 
     function formatInrClient(amount) {
       var rounded = Math.round(amount * 100) / 100;
@@ -485,8 +491,9 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
       daysEl.textContent = diffDays + (diffDays === 1 ? " day" : " days");
-      if (diffDays > 7 && statusCalcEl) {
-        statusCalcEl.textContent = "Borrow requests can be for at most 7 days.";
+      if (maxDaysVal && diffDays > maxDaysVal && statusCalcEl) {
+        var maxUnit = maxDaysVal === 1 ? "day" : "days";
+        statusCalcEl.textContent = "Owner allows borrowing this item for at most " + maxDaysVal + " " + maxUnit + ".";
         statusCalcEl.hidden = false;
       } else if (statusCalcEl) {
         statusCalcEl.hidden = true;

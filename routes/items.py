@@ -45,6 +45,10 @@ _MODE_CHOICES = [
     ("free", "Free"),
     ("paid", "Paid (per day)"),
 ]
+_BORROW_LIMIT_CHOICES = [
+    ("unlimited", "No limit"),
+    ("limited", "Set maximum days"),
+]
 
 
 def _strip_text(value):
@@ -136,6 +140,17 @@ class ItemForm(FlaskForm):
         filters=[_clean_rupee_text],
         validators=[Optional()],
     )
+    borrow_limit_type = SelectField(
+        "Maximum borrow duration",
+        choices=_BORROW_LIMIT_CHOICES,
+        default="unlimited",
+        validate_choice=False,
+    )
+    max_borrow_days = StringField(
+        "Maximum days",
+        filters=[_strip_text],
+        validators=[Optional()],
+    )
     area_label = StringField(
         "Neighbourhood or area",
         filters=[_strip_text],
@@ -209,6 +224,36 @@ class ItemForm(FlaskForm):
             if err:
                 self.security_deposit.errors.append(err)
                 ok = False
+
+        raw_limit_type = self.borrow_limit_type.data
+        raw_max_days = (self.max_borrow_days.data or "").strip()
+        if raw_limit_type is None:
+            raw_limit_type = "limited" if raw_max_days else "unlimited"
+            self.borrow_limit_type.data = raw_limit_type
+
+        if raw_limit_type not in ("unlimited", "limited"):
+            self.borrow_limit_type.errors.append("Choose No limit or Set maximum days.")
+            ok = False
+        elif raw_limit_type == "limited":
+            if not raw_max_days:
+                self.max_borrow_days.errors.append(
+                    "Enter the maximum number of days, or choose No limit."
+                )
+                ok = False
+            else:
+                try:
+                    parsed_days = int(raw_max_days)
+                except ValueError:
+                    self.max_borrow_days.errors.append(
+                        "Enter a whole number of days (for example, 5 or 14)."
+                    )
+                    ok = False
+                else:
+                    if parsed_days < 1 or parsed_days > 365:
+                        self.max_borrow_days.errors.append(
+                            "Maximum borrow days must be between 1 and 365 (or choose No limit)."
+                        )
+                        ok = False
         return ok
 
 
@@ -228,6 +273,13 @@ def _parse_deposit(form):
         return None
     amount = Decimal(raw).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     return amount if amount > 0 else None
+
+
+def _parse_max_borrow_days(form):
+    """Return integer day limit when owner selected limited duration, else None (no limit)."""
+    if (form.borrow_limit_type.data or "unlimited") != "limited":
+        return None
+    return int(form.max_borrow_days.data.strip())
 
 
 def _process_uploaded_photos(existing_count):
@@ -429,6 +481,7 @@ def create():
     form = ItemForm()
 
     if request.method == "GET":
+        form.borrow_limit_type.data = "unlimited"
         form.area_label.data = current_user.area_label or ""
         if current_user.latitude is not None and current_user.longitude is not None:
             form.latitude.data = f"{current_user.latitude:.6f}"
@@ -452,6 +505,7 @@ def create():
                 mode=form.mode.data,
                 price_per_day=_parse_price(form),
                 security_deposit=_parse_deposit(form),
+                max_borrow_days=_parse_max_borrow_days(form),
                 area_label=form.area_label.data,
                 latitude=round_coord(form.latitude.data),
                 longitude=round_coord(form.longitude.data),
@@ -559,7 +613,11 @@ def detail(item_id):
     )
 
     is_owner = current_user.is_authenticated and current_user.id == item.owner_id
-    request_form = BorrowRequestForm() if (current_user.is_authenticated and not is_owner) else None
+    request_form = (
+        BorrowRequestForm(max_borrow_days=item.max_borrow_days)
+        if (current_user.is_authenticated and not is_owner)
+        else None
+    )
     owner_trust = compute_trust_summary(item.owner_id)
     return render_template(
         "items/detail.html",
@@ -638,6 +696,12 @@ def edit(item_id):
         form.mode.data = item.mode
         form.price_per_day.data = _format_decimal_input(item.price_per_day)
         form.security_deposit.data = _format_decimal_input(item.security_deposit)
+        if item.max_borrow_days is not None:
+            form.borrow_limit_type.data = "limited"
+            form.max_borrow_days.data = str(item.max_borrow_days)
+        else:
+            form.borrow_limit_type.data = "unlimited"
+            form.max_borrow_days.data = ""
         form.area_label.data = item.area_label
         form.latitude.data = f"{item.latitude:.6f}"
         form.longitude.data = f"{item.longitude:.6f}"
@@ -659,6 +723,7 @@ def edit(item_id):
             item.mode = form.mode.data
             item.price_per_day = _parse_price(form)
             item.security_deposit = _parse_deposit(form)
+            item.max_borrow_days = _parse_max_borrow_days(form)
             item.area_label = form.area_label.data
             item.latitude = round_coord(form.latitude.data)
             item.longitude = round_coord(form.longitude.data)

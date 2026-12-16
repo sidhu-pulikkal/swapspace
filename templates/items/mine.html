@@ -47,7 +47,7 @@
               {% endif %}
             </div>
             <p class="manage-row__meta tabular">
-              {{ item.category }} · {{ item.condition|replace("_", " ")|capitalize }} · {{ item.area_label }} · {{ item.images|length }} photo{{ "" if item.images|length == 1 else "s" }}
+              {{ item.category }} · {{ item.condition|replace("_", " ")|capitalize }} · {% if item.max_borrow_days %}Max {{ item.max_borrow_days }}d{% else %}No limit{% endif %} · {{ item.area_label }} · {{ item.images|length }} photo{{ "" if item.images|length == 1 else "s" }}
             </p>
           </div>
 

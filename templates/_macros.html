@@ -141,7 +141,7 @@
           {% endif %}
         </div>
         <p class="item-tile__meta tabular">
-          {{ item.category }} · {{ item.condition|replace("_", " ")|capitalize }}{% if item.security_deposit %} · Deposit {{ item.security_deposit|inr }}{% endif %}
+          {{ item.category }} · {{ item.condition|replace("_", " ")|capitalize }}{% if item.security_deposit %} · Deposit {{ item.security_deposit|inr }}{% endif %}{% if item.max_borrow_days %} · Max {{ item.max_borrow_days }}d{% endif %}
         </p>
         <p class="item-tile__location tabular">
           {% if distance_km is not none %}
