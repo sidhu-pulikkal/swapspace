@@ -6,22 +6,28 @@ Public profiles never expose email addresses or phone numbers.
 
 import re
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
 from sqlalchemy.orm import selectinload
-from wtforms import StringField
+from wtforms import SelectField, StringField
 from wtforms.validators import DataRequired, Length, Optional, ValidationError
 
 from extensions import db
+from india_locations import (
+    get_state_districts_map,
+    is_valid_state,
+    resolve_or_estimate_coordinates,
+    state_select_choices,
+    sync_district_choices,
+    validate_indian_address_form,
+)
 from models import Review, User
 from routes.reviews import compute_trust_summary
 from utils import (
-    MANGALURU_AREA_PRESETS,
-    MANGALURU_DEFAULT_LAT,
-    MANGALURU_DEFAULT_LNG,
+    DEFAULT_MAP_LAT,
+    DEFAULT_MAP_LNG,
     parse_indian_mobile_digits,
-    round_coord,
 )
 
 profile_bp = Blueprint("profile", __name__, url_prefix="/profile")
@@ -36,6 +42,11 @@ def _strip_text(value):
 
 class ProfileForm(FlaskForm):
     """Form for editing the logged-in user's profile and approximate location."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.state_ut.choices = state_select_choices()
+        sync_district_choices(self)
 
     name = StringField(
         "Full name",
@@ -53,16 +64,38 @@ class ProfileForm(FlaskForm):
             Length(min=7, max=20, message="Phone number must be between 7 and 20 characters."),
         ],
     )
+    state_ut = SelectField("State / UT (optional)", choices=[], validate_choice=False)
+    district = SelectField("District (optional)", choices=[], validate_choice=False)
+    house_flat = StringField(
+        "House / Flat no. (optional)",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=120)],
+    )
+    street = StringField(
+        "Street (optional)",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=120)],
+    )
     area_label = StringField(
-        "Neighbourhood or area",
+        "Area / Locality (optional)",
         filters=[_strip_text],
         validators=[
             Optional(),
             Length(max=120, message="Area label must be 120 characters or fewer."),
         ],
     )
-    latitude = StringField("Latitude", filters=[_strip_text], validators=[Optional()])
-    longitude = StringField("Longitude", filters=[_strip_text], validators=[Optional()])
+    landmark = StringField(
+        "Landmark (optional)",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=120)],
+    )
+    pincode = StringField(
+        "Pincode (optional)",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=10)],
+    )
+    latitude = StringField("Latitude (optional)", filters=[_strip_text], validators=[Optional()])
+    longitude = StringField("Longitude (optional)", filters=[_strip_text], validators=[Optional()])
 
     def validate_name(self, field):
         if len((field.data or "").strip()) < 2:
@@ -72,34 +105,12 @@ class ProfileForm(FlaskForm):
         if field.data and not _PHONE_PATTERN.match(field.data):
             raise ValidationError("Enter a valid phone number using digits, spaces, + or -.")
 
-    def validate_latitude(self, field):
-        if not field.data:
-            return
-        try:
-            lat = float(field.data)
-        except ValueError as exc:
-            raise ValidationError("Latitude must be a valid number.") from exc
-        if lat < -90 or lat > 90:
-            raise ValidationError("Latitude must be between -90 and 90.")
-
-    def validate_longitude(self, field):
-        if not field.data:
-            return
-        try:
-            lng = float(field.data)
-        except ValueError as exc:
-            raise ValidationError("Longitude must be a valid number.") from exc
-        if lng < -180 or lng > 180:
-            raise ValidationError("Longitude must be between -180 and 180.")
-
     def validate(self, extra_validators=None):
+        sync_district_choices(self)
         ok = super().validate(extra_validators=extra_validators)
-        lat_val = (self.latitude.data or "").strip()
-        lng_val = (self.longitude.data or "").strip()
-        if bool(lat_val) != bool(lng_val):
-            self.latitude.errors.append(
-                "Choose a point on the map so both latitude and longitude are set."
-            )
+        if not validate_indian_address_form(
+            self, area_field_name="area_label", required=False
+        ):
             ok = False
         return ok
 
@@ -113,7 +124,15 @@ def edit():
     if request.method == "GET":
         form.name.data = current_user.name
         form.phone.data = current_user.phone or ""
+        if current_user.state_ut and is_valid_state(current_user.state_ut):
+            form.state_ut.data = current_user.state_ut
+            sync_district_choices(form)
+            form.district.data = current_user.district or ""
+        form.house_flat.data = current_user.house_flat or ""
+        form.street.data = current_user.street or ""
         form.area_label.data = current_user.area_label or ""
+        form.landmark.data = current_user.landmark or ""
+        form.pincode.data = current_user.pincode or ""
         form.latitude.data = (
             f"{current_user.latitude:.6f}" if current_user.latitude is not None else ""
         )
@@ -124,10 +143,25 @@ def edit():
     if form.validate_on_submit():
         current_user.name = form.name.data.strip()
         current_user.phone = form.phone.data or None
+        current_user.state_ut = form.state_ut.data or None
+        current_user.district = form.district.data or None
+        current_user.house_flat = form.house_flat.data or None
+        current_user.street = form.street.data or None
         current_user.area_label = form.area_label.data or None
+        current_user.landmark = form.landmark.data or None
+        current_user.pincode = form.pincode.data or None
 
-        lat_rounded = round_coord(form.latitude.data)
-        lng_rounded = round_coord(form.longitude.data)
+        lat_rounded, lng_rounded, _estimated = resolve_or_estimate_coordinates(
+            form.latitude.data,
+            form.longitude.data,
+            state_ut=form.state_ut.data,
+            district=form.district.data,
+            locality=form.area_label.data,
+            pincode=form.pincode.data,
+            street=form.street.data,
+            allow_external=not bool(current_app.config.get("TESTING")),
+            require_result=False,
+        )
         current_user.latitude = lat_rounded
         current_user.longitude = lng_rounded
 
@@ -140,9 +174,9 @@ def edit():
         render_template(
             "profile/edit.html",
             form=form,
-            area_presets=MANGALURU_AREA_PRESETS,
-            default_lat=MANGALURU_DEFAULT_LAT,
-            default_lng=MANGALURU_DEFAULT_LNG,
+            districts_map=get_state_districts_map(),
+            default_lat=DEFAULT_MAP_LAT,
+            default_lng=DEFAULT_MAP_LNG,
         ),
         status_code,
     )

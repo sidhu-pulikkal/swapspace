@@ -8,13 +8,14 @@ import threading
 
 from authlib.integrations.flask_client import OAuth
 from flask import Flask, abort, jsonify, render_template, request, send_from_directory, session, url_for
-from flask_login import current_user, user_loaded_from_cookie
+from flask_login import current_user, login_required, user_loaded_from_cookie
 from flask_wtf.csrf import CSRFError
 from sqlalchemy.pool import NullPool
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from extensions import csrf, db, login_manager
+from india_locations import estimate_indian_coordinates, get_districts_for_state
 from push_service import is_push_configured, register_push_hooks, run_due_and_overdue_reminders
 from routes.admin import admin_bp
 from routes.auth import auth_bp
@@ -211,6 +212,43 @@ def create_app(config_class=Config):
         except Exception:
             return jsonify({"status": "degraded", "database": "unavailable"}), 503
 
+    @app.route("/api/locations/districts")
+    def api_districts():
+        """Return districts filtered by selected Indian State or Union Territory."""
+        state_ut = (request.args.get("state_ut") or request.args.get("state") or "").strip()
+        districts = get_districts_for_state(state_ut) if state_ut else []
+        return jsonify({"state_ut": state_ut, "districts": districts}), 200
+
+    @app.route("/api/locations/estimate")
+    @login_required
+    def api_estimate_location():
+        """Estimate approximate coordinates inside India from structured address text."""
+        state_ut = (request.args.get("state_ut") or "").strip()
+        district = (request.args.get("district") or "").strip()
+        locality = (request.args.get("locality") or "").strip()
+        street = (request.args.get("street") or "").strip()
+        pincode = (request.args.get("pincode") or "").strip()
+
+        lat_dec, lng_dec, source = estimate_indian_coordinates(
+            state_ut=state_ut,
+            district=district,
+            locality=locality,
+            pincode=pincode,
+            street=street,
+            allow_external=not bool(app.config.get("TESTING")),
+        )
+        return (
+            jsonify(
+                {
+                    "ok": True,
+                    "latitude": f"{lat_dec:.6f}",
+                    "longitude": f"{lng_dec:.6f}",
+                    "source": source,
+                }
+            ),
+            200,
+        )
+
     @app.route("/internal/cron/borrow-reminders", methods=["GET", "POST"])
     @csrf.exempt
     def cron_borrow_reminders():
@@ -230,10 +268,15 @@ def create_app(config_class=Config):
         return jsonify({"ok": True, **summary}), 200
 
     def _android_app_state():
-        """Return (package_name, is_webview_app_request) without trusting client JS alone."""
+        """Return (package_name, is_in_app_request) without leaking package name in DOM."""
         package_name = app.config.get("ANDROID_PACKAGE_NAME") or "app.swapspace.mangaluru"
         requested_with = (request.headers.get("X-Requested-With") or "").strip().lower()
-        return package_name, (requested_with == package_name.lower())
+        ref = (request.headers.get("Referer") or "").strip().lower()
+        is_in_app = (
+            requested_with == package_name.lower()
+            or ref.startswith(f"android-app://{package_name.lower()}")
+        )
+        return package_name, is_in_app
 
     @app.context_processor
     def inject_shared_template_context():

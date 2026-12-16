@@ -16,20 +16,28 @@ from wtforms import SelectField, StringField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional, ValidationError
 
 from extensions import db
+from india_locations import (
+    get_india_states,
+    get_state_districts_map,
+    is_valid_state,
+    is_valid_state_district,
+    resolve_or_estimate_coordinates,
+    state_select_choices,
+    sync_district_choices,
+    validate_indian_address_form,
+)
 from models import ITEM_CATEGORIES, BorrowRequest, Item, ItemImage, Report, User
 from routes.borrow import BorrowRequestForm
 from routes.reviews import compute_trust_summary
 from utils import (
-    MANGALURU_AREA_PRESETS,
-    MANGALURU_DEFAULT_LAT,
-    MANGALURU_DEFAULT_LNG,
+    DEFAULT_MAP_LAT,
+    DEFAULT_MAP_LNG,
     MAX_ITEM_PHOTOS,
     bounding_box,
     delete_uploaded_file,
     get_ist_timezone,
     haversine_km,
     paginate_list,
-    round_coord,
     save_verified_image,
     user_has_phone,
 )
@@ -99,6 +107,11 @@ def _format_decimal_input(amount):
 class ItemForm(FlaskForm):
     """Form for creating and editing an item listing."""
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.state_ut.choices = state_select_choices()
+        sync_district_choices(self)
+
     title = StringField(
         "Item title",
         filters=[_strip_text],
@@ -151,23 +164,50 @@ class ItemForm(FlaskForm):
         filters=[_strip_text],
         validators=[Optional()],
     )
-    area_label = StringField(
-        "Neighbourhood or area",
+    state_ut = SelectField(
+        "State / UT",
+        choices=[],
+        validate_choice=False,
+    )
+    district = SelectField(
+        "District",
+        choices=[],
+        validate_choice=False,
+    )
+    house_flat = StringField(
+        "House / Flat no.",
         filters=[_strip_text],
-        validators=[
-            DataRequired(message="Enter the neighbourhood name."),
-            Length(min=2, max=120, message="Area label must be between 2 and 120 characters."),
-        ],
+        validators=[Optional(), Length(max=120)],
+    )
+    street = StringField(
+        "Street",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=120)],
+    )
+    area_label = StringField(
+        "Area / Locality",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=120)],
+    )
+    landmark = StringField(
+        "Landmark (optional)",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=120)],
+    )
+    pincode = StringField(
+        "Pincode",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=10)],
     )
     latitude = StringField(
-        "Latitude",
+        "Latitude (optional)",
         filters=[_strip_text],
-        validators=[DataRequired(message="Pick an approximate area on the map.")],
+        validators=[Optional()],
     )
     longitude = StringField(
-        "Longitude",
+        "Longitude (optional)",
         filters=[_strip_text],
-        validators=[DataRequired(message="Pick an approximate area on the map.")],
+        validators=[Optional()],
     )
 
     def validate_title(self, field):
@@ -178,23 +218,8 @@ class ItemForm(FlaskForm):
         if len((field.data or "").strip()) < 3:
             raise ValidationError("Description must be at least 3 characters.")
 
-    def validate_latitude(self, field):
-        try:
-            lat = float(field.data)
-        except (TypeError, ValueError) as exc:
-            raise ValidationError("Latitude must be a valid number.") from exc
-        if lat < -90 or lat > 90:
-            raise ValidationError("Latitude must be between -90 and 90.")
-
-    def validate_longitude(self, field):
-        try:
-            lng = float(field.data)
-        except (TypeError, ValueError) as exc:
-            raise ValidationError("Longitude must be a valid number.") from exc
-        if lng < -180 or lng > 180:
-            raise ValidationError("Longitude must be between -180 and 180.")
-
     def validate(self, extra_validators=None):
+        sync_district_choices(self)
         ok = super().validate(extra_validators=extra_validators)
         raw_deposit = (self.security_deposit.data or "").strip()
         if self.mode.data == "paid":
@@ -254,6 +279,8 @@ class ItemForm(FlaskForm):
                             "Maximum borrow days must be between 1 and 365 (or choose No limit)."
                         )
                         ok = False
+        if not validate_indian_address_form(self, area_field_name="area_label", required=True):
+            ok = False
         return ok
 
 
@@ -322,9 +349,6 @@ def _process_uploaded_photos(existing_count):
 
 
 _ALLOWED_DISTANCES = (1, 2, 5, 10, 25)
-_PRESET_COORDS_BY_LABEL = {
-    p["label"]: (float(p["lat"]), float(p["lng"])) for p in MANGALURU_AREA_PRESETS
-}
 
 
 def _escape_like(text):
@@ -334,7 +358,7 @@ def _escape_like(text):
 
 @items_bp.route("/browse")
 def browse():
-    """Browse active nearby items with keyword, category, mode, and distance filters."""
+    """Browse active items with keyword, category, mode, state, district, and distance filters."""
     q = (request.args.get("q") or "").strip()
     category = (request.args.get("category") or "").strip()
     if category not in ITEM_CATEGORIES:
@@ -344,9 +368,13 @@ def browse():
     if mode not in ("free", "paid"):
         mode = ""
 
-    near = (request.args.get("near") or "").strip()
-    if near not in _PRESET_COORDS_BY_LABEL:
-        near = ""
+    selected_state = (request.args.get("state") or "").strip()
+    if not is_valid_state(selected_state):
+        selected_state = ""
+
+    selected_district = (request.args.get("district") or "").strip()
+    if not selected_state or not is_valid_state_district(selected_state, selected_district):
+        selected_district = ""
 
     raw_dist = (request.args.get("distance") or "").strip()
     distance_km = None
@@ -357,27 +385,23 @@ def browse():
     if page < 1:
         page = 1
 
-    # Determine reference coordinates for distance display/filtering.
+    # Determine reference coordinates from logged-in user's saved profile area if available.
     ref_lat = None
     ref_lng = None
     ref_label = None
-    if near:
-        ref_lat, ref_lng = _PRESET_COORDS_BY_LABEL[near]
-        ref_label = near
-    elif (
+    if (
         current_user.is_authenticated
         and current_user.latitude is not None
         and current_user.longitude is not None
     ):
         ref_lat = float(current_user.latitude)
         ref_lng = float(current_user.longitude)
-        ref_label = current_user.area_label or "your profile area"
+        ref_label = current_user.public_location_label
 
     distance_notice = ""
     if distance_km is not None and (ref_lat is None or ref_lng is None):
         distance_notice = (
-            "Choose a Mangaluru area under 'Near area' (or save your location in your profile) "
-            "to filter by distance."
+            "Save your approximate location in your profile to filter by distance in kilometres."
         )
 
     stmt = (
@@ -394,12 +418,19 @@ def browse():
                 Item.title.ilike(pattern, escape="\\"),
                 Item.description.ilike(pattern, escape="\\"),
                 Item.area_label.ilike(pattern, escape="\\"),
+                Item.district.ilike(pattern, escape="\\"),
+                Item.state_ut.ilike(pattern, escape="\\"),
+                Item.pincode.ilike(pattern, escape="\\"),
             )
         )
     if category:
         stmt = stmt.where(Item.category == category)
     if mode:
         stmt = stmt.where(Item.mode == mode)
+    if selected_state:
+        stmt = stmt.where(Item.state_ut == selected_state)
+    if selected_district:
+        stmt = stmt.where(Item.district == selected_district)
 
     # Apply SQL bounding box first when both distance filter and reference location exist.
     if distance_km is not None and ref_lat is not None and ref_lng is not None:
@@ -437,20 +468,24 @@ def browse():
         filter_args["mode"] = mode
     if distance_km is not None:
         filter_args["distance"] = distance_km
-    if near:
-        filter_args["near"] = near
+    if selected_state:
+        filter_args["state"] = selected_state
+    if selected_district:
+        filter_args["district"] = selected_district
 
     return render_template(
         "items/browse.html",
         page_obj=page_obj,
         categories=ITEM_CATEGORIES,
         distances=_ALLOWED_DISTANCES,
-        area_presets=MANGALURU_AREA_PRESETS,
+        states_list=get_india_states(),
+        districts_map=get_state_districts_map(),
         q=q,
         selected_category=category,
         selected_mode=mode,
         selected_distance=distance_km,
-        selected_near=near,
+        selected_state=selected_state,
+        selected_district=selected_district,
         ref_label=ref_label,
         distance_notice=distance_notice,
         filter_args=filter_args,
@@ -482,7 +517,16 @@ def create():
 
     if request.method == "GET":
         form.borrow_limit_type.data = "unlimited"
+        if current_user.state_ut and is_valid_state(current_user.state_ut):
+            form.state_ut.data = current_user.state_ut
+            sync_district_choices(form)
+            if current_user.district:
+                form.district.data = current_user.district
+        form.house_flat.data = current_user.house_flat or ""
+        form.street.data = current_user.street or ""
         form.area_label.data = current_user.area_label or ""
+        form.landmark.data = current_user.landmark or ""
+        form.pincode.data = current_user.pincode or ""
         if current_user.latitude is not None and current_user.longitude is not None:
             form.latitude.data = f"{current_user.latitude:.6f}"
             form.longitude.data = f"{current_user.longitude:.6f}"
@@ -496,6 +540,17 @@ def create():
     elif form.validate_on_submit():
         saved_filenames, photo_errors = _process_uploaded_photos(existing_count=0)
         if not photo_errors:
+            item_lat, item_lng, _estimated = resolve_or_estimate_coordinates(
+                form.latitude.data,
+                form.longitude.data,
+                state_ut=form.state_ut.data,
+                district=form.district.data,
+                locality=form.area_label.data,
+                pincode=form.pincode.data,
+                street=form.street.data,
+                allow_external=not bool(current_app.config.get("TESTING")),
+                require_result=True,
+            )
             item = Item(
                 owner_id=current_user.id,
                 title=form.title.data,
@@ -506,9 +561,15 @@ def create():
                 price_per_day=_parse_price(form),
                 security_deposit=_parse_deposit(form),
                 max_borrow_days=_parse_max_borrow_days(form),
+                state_ut=form.state_ut.data,
+                district=form.district.data,
+                house_flat=form.house_flat.data,
+                street=form.street.data,
                 area_label=form.area_label.data,
-                latitude=round_coord(form.latitude.data),
-                longitude=round_coord(form.longitude.data),
+                landmark=form.landmark.data or None,
+                pincode=form.pincode.data,
+                latitude=item_lat,
+                longitude=item_lng,
                 status="active",
             )
             db.session.add(item)
@@ -528,9 +589,9 @@ def create():
             form=form,
             item=None,
             photo_errors=photo_errors,
-            area_presets=MANGALURU_AREA_PRESETS,
-            default_lat=MANGALURU_DEFAULT_LAT,
-            default_lng=MANGALURU_DEFAULT_LNG,
+            districts_map=get_state_districts_map(),
+            default_lat=DEFAULT_MAP_LAT,
+            default_lng=DEFAULT_MAP_LNG,
             max_photos=MAX_ITEM_PHOTOS,
         ),
         status_code,
@@ -613,11 +674,23 @@ def detail(item_id):
     )
 
     is_owner = current_user.is_authenticated and current_user.id == item.owner_id
-    request_form = (
-        BorrowRequestForm(max_borrow_days=item.max_borrow_days)
-        if (current_user.is_authenticated and not is_owner)
-        else None
-    )
+    request_form = None
+    if current_user.is_authenticated and not is_owner:
+        request_form = BorrowRequestForm(max_borrow_days=item.max_borrow_days)
+        if current_user.state_ut and is_valid_state(current_user.state_ut):
+            request_form.state_ut.data = current_user.state_ut
+            sync_district_choices(request_form)
+            if current_user.district:
+                request_form.district.data = current_user.district
+        request_form.house_flat.data = current_user.house_flat or ""
+        request_form.street.data = current_user.street or ""
+        request_form.area_locality.data = current_user.area_label or ""
+        request_form.landmark.data = current_user.landmark or ""
+        request_form.pincode.data = current_user.pincode or ""
+        if current_user.latitude is not None and current_user.longitude is not None:
+            request_form.latitude.data = f"{current_user.latitude:.6f}"
+            request_form.longitude.data = f"{current_user.longitude:.6f}"
+
     owner_trust = compute_trust_summary(item.owner_id)
     return render_template(
         "items/detail.html",
@@ -627,6 +700,9 @@ def detail(item_id):
         is_owner=is_owner,
         request_form=request_form,
         owner_trust=owner_trust,
+        districts_map=get_state_districts_map(),
+        default_lat=DEFAULT_MAP_LAT,
+        default_lng=DEFAULT_MAP_LNG,
     )
 
 
@@ -702,7 +778,14 @@ def edit(item_id):
         else:
             form.borrow_limit_type.data = "unlimited"
             form.max_borrow_days.data = ""
+        form.state_ut.data = item.state_ut or ""
+        sync_district_choices(form)
+        form.district.data = item.district or ""
+        form.house_flat.data = item.house_flat or ""
+        form.street.data = item.street or ""
         form.area_label.data = item.area_label
+        form.landmark.data = item.landmark or ""
+        form.pincode.data = item.pincode or ""
         form.latitude.data = f"{item.latitude:.6f}"
         form.longitude.data = f"{item.longitude:.6f}"
 
@@ -716,6 +799,17 @@ def edit(item_id):
         existing_count = len(item.images)
         saved_filenames, photo_errors = _process_uploaded_photos(existing_count=existing_count)
         if not photo_errors:
+            item_lat, item_lng, _estimated = resolve_or_estimate_coordinates(
+                form.latitude.data,
+                form.longitude.data,
+                state_ut=form.state_ut.data,
+                district=form.district.data,
+                locality=form.area_label.data,
+                pincode=form.pincode.data,
+                street=form.street.data,
+                allow_external=not bool(current_app.config.get("TESTING")),
+                require_result=True,
+            )
             item.title = form.title.data
             item.description = form.description.data
             item.category = form.category.data
@@ -724,9 +818,15 @@ def edit(item_id):
             item.price_per_day = _parse_price(form)
             item.security_deposit = _parse_deposit(form)
             item.max_borrow_days = _parse_max_borrow_days(form)
+            item.state_ut = form.state_ut.data
+            item.district = form.district.data
+            item.house_flat = form.house_flat.data
+            item.street = form.street.data
             item.area_label = form.area_label.data
-            item.latitude = round_coord(form.latitude.data)
-            item.longitude = round_coord(form.longitude.data)
+            item.landmark = form.landmark.data or None
+            item.pincode = form.pincode.data
+            item.latitude = item_lat
+            item.longitude = item_lng
 
             next_order = (
                 max((img.sort_order for img in item.images), default=-1) + 1
@@ -751,9 +851,9 @@ def edit(item_id):
             form=form,
             item=item,
             photo_errors=photo_errors,
-            area_presets=MANGALURU_AREA_PRESETS,
-            default_lat=MANGALURU_DEFAULT_LAT,
-            default_lng=MANGALURU_DEFAULT_LNG,
+            districts_map=get_state_districts_map(),
+            default_lat=DEFAULT_MAP_LAT,
+            default_lng=DEFAULT_MAP_LNG,
             max_photos=MAX_ITEM_PHOTOS,
         ),
         status_code,

@@ -1134,6 +1134,28 @@ a:hover {
   margin-bottom: var(--space-3);
 }
 
+.map-picker-block__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.map-collapsible[hidden] {
+  display: none !important;
+}
+
+.form-control:disabled {
+  background-color: var(--color-canvas);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.form-row-2 > *,
+.filter-bar__field {
+  min-width: 0;
+}
+
 .map-canvas {
   width: 100%;
   height: 280px;
@@ -1364,15 +1386,22 @@ a:hover {
   }
 
   .filter-bar {
-    grid-template-columns: repeat(3, 1fr);
-    align-items: end;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
     gap: var(--space-3);
   }
-}
 
-@media (min-width: 1024px) {
-  .filter-bar {
-    grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr auto;
+  .filter-bar__field {
+    flex: 1 1 165px;
+  }
+
+  .filter-bar__field--search {
+    flex: 1.6 1 220px;
+  }
+
+  .filter-bar__actions {
+    flex: 0 0 auto;
   }
 }
 

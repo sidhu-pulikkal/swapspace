@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon %}
 {% from "_macros.html" import empty_state, item_tile with context %}
 
-{% block title %}SWAPSPACE — Borrow nearby in Mangaluru{% endblock %}
+{% block title %}SWAPSPACE — Borrow nearby{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/hero-pendulum.css') }}">
@@ -92,7 +92,7 @@
 
     <div class="pwh-foot pwh-fade">
       <p class="pwh-tagline">
-        Why buy when you can borrow? Borrow everyday tools, books, electronics and sports gear across Mangaluru.
+        Why buy when you can borrow? Borrow everyday tools, books, electronics and sports gear from neighbours nearby.
       </p>
       <div class="pwh-cta-row">
         <a
@@ -180,7 +180,7 @@
   {% else %}
     {{ empty_state(
       "No items listed nearby yet",
-      "Be the first student or neighbour in Mangaluru to list something useful.",
+      "Be the first student or neighbour in your area to list something useful.",
       "List an item",
       url_for("items.create")
     ) }}

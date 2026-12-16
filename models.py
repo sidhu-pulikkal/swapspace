@@ -76,18 +76,48 @@ def ensure_schema_columns():
     dialect_name = db.engine.dialect.name
     _ensure_table_columns(
         inspector,
+        "users",
+        dialect_name,
+        (
+            ("state_ut", "VARCHAR(80)"),
+            ("district", "VARCHAR(80)"),
+            ("house_flat", "VARCHAR(120)"),
+            ("street", "VARCHAR(120)"),
+            ("landmark", "VARCHAR(120)"),
+            ("pincode", "VARCHAR(10)"),
+        ),
+    )
+    _ensure_table_columns(
+        inspector,
         "items",
         dialect_name,
         (
             ("security_deposit", "NUMERIC(10, 2)"),
             ("max_borrow_days", "INTEGER"),
+            ("state_ut", "VARCHAR(80)"),
+            ("district", "VARCHAR(80)"),
+            ("house_flat", "VARCHAR(120)"),
+            ("street", "VARCHAR(120)"),
+            ("landmark", "VARCHAR(120)"),
+            ("pincode", "VARCHAR(10)"),
         ),
     )
     _ensure_table_columns(
         inspector,
         "borrow_requests",
         dialect_name,
-        (("last_reminder_date", "DATE"),),
+        (
+            ("last_reminder_date", "DATE"),
+            ("state_ut", "VARCHAR(80)"),
+            ("district", "VARCHAR(80)"),
+            ("house_flat", "VARCHAR(120)"),
+            ("street", "VARCHAR(120)"),
+            ("area_locality", "VARCHAR(120)"),
+            ("landmark", "VARCHAR(120)"),
+            ("pincode", "VARCHAR(10)"),
+            ("latitude", "NUMERIC(8, 6)"),
+            ("longitude", "NUMERIC(9, 6)"),
+        ),
     )
     _upgrade_coord_precision(inspector, "users", dialect_name)
     _upgrade_coord_precision(inspector, "items", dialect_name)
@@ -128,7 +158,13 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(255), nullable=False, unique=True)
     password_hash = db.Column(db.String(255), nullable=False)
     phone = db.Column(db.String(20), nullable=True)
+    state_ut = db.Column(db.String(80), nullable=True)
+    district = db.Column(db.String(80), nullable=True)
+    house_flat = db.Column(db.String(120), nullable=True)
+    street = db.Column(db.String(120), nullable=True)
     area_label = db.Column(db.String(120), nullable=True)
+    landmark = db.Column(db.String(120), nullable=True)
+    pincode = db.Column(db.String(10), nullable=True)
     # Stored up to 6 decimal places for accurate map placement; public pages show approx. km only.
     latitude = db.Column(db.Numeric(8, 6), nullable=True)
     longitude = db.Column(db.Numeric(9, 6), nullable=True)
@@ -194,6 +230,12 @@ class User(UserMixin, db.Model):
         """Flask-Login uses is_active to block suspended users from signing in."""
         return not self.is_suspended
 
+    @property
+    def public_location_label(self):
+        """Return non-sensitive area/district/state summary for public profile views."""
+        parts = [p for p in (self.area_label, self.district, self.state_ut) if p]
+        return ", ".join(parts) if parts else "Area not set yet"
+
     def __repr__(self):
         # Never expose email, phone, or password_hash in repr/logs.
         return f"<User id={self.id} role={self.role}>"
@@ -219,7 +261,13 @@ class Item(db.Model):
     price_per_day = db.Column(db.Numeric(10, 2), nullable=True)
     security_deposit = db.Column(db.Numeric(10, 2), nullable=True)
     max_borrow_days = db.Column(db.Integer, nullable=True)
+    state_ut = db.Column(db.String(80), nullable=True, index=True)
+    district = db.Column(db.String(80), nullable=True, index=True)
+    house_flat = db.Column(db.String(120), nullable=True)
+    street = db.Column(db.String(120), nullable=True)
     area_label = db.Column(db.String(120), nullable=False)
+    landmark = db.Column(db.String(120), nullable=True)
+    pincode = db.Column(db.String(10), nullable=True, index=True)
     latitude = db.Column(db.Numeric(8, 6), nullable=False)
     longitude = db.Column(db.Numeric(9, 6), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="active", index=True)
@@ -257,6 +305,12 @@ class Item(db.Model):
         if self.images:
             return self.images[0].url
         return None
+
+    @property
+    def public_location_label(self):
+        """Return public non-exact location (area, district, state) hiding street/house no."""
+        parts = [p for p in (self.area_label, self.district, self.state_ut) if p]
+        return ", ".join(parts) if parts else self.area_label
 
     def __repr__(self):
         return f"<Item id={self.id} status={self.status}>"
@@ -312,6 +366,15 @@ class BorrowRequest(db.Model):
     start_date = db.Column(db.Date, nullable=False)
     end_date = db.Column(db.Date, nullable=False)
     message = db.Column(db.String(300), nullable=True)
+    state_ut = db.Column(db.String(80), nullable=True)
+    district = db.Column(db.String(80), nullable=True)
+    house_flat = db.Column(db.String(120), nullable=True)
+    street = db.Column(db.String(120), nullable=True)
+    area_locality = db.Column(db.String(120), nullable=True)
+    landmark = db.Column(db.String(120), nullable=True)
+    pincode = db.Column(db.String(10), nullable=True)
+    latitude = db.Column(db.Numeric(8, 6), nullable=True)
+    longitude = db.Column(db.Numeric(9, 6), nullable=True)
     status = db.Column(db.String(20), nullable=False, default="pending", index=True)
     decision_reason = db.Column(db.String(300), nullable=True)
     decided_at = db.Column(db.DateTime(timezone=True), nullable=True)

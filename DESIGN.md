@@ -1,6 +1,6 @@
 # DESIGN.md — SWAPSPACE Design Directive
 
-SWAPSPACE must look and feel like a carefully designed, pure black-and-white campus-and-neighbourhood sharing storefront for students and neighbours in Mangaluru: crisp hierarchy on phones (`360px`–`390px`) and desktops (`1280px`), honest pricing (`Free` or `₹` per day, zero hidden fees or platform-held deposits), and polished enough for real-world use.
+SWAPSPACE must look and feel like a carefully designed, pure black-and-white community sharing storefront for neighbours and students across India: crisp hierarchy on phones (`360px`–`390px`) and desktops (`1280px`), honest pricing (`Free` or `₹` per day, zero hidden fees or platform-held deposits), and polished enough for real-world use.
 
 ---
 

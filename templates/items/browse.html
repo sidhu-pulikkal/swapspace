@@ -13,7 +13,7 @@
         {% if ref_label %}
           Showing distances approx. from {{ ref_label }}.
         {% else %}
-          Active listings from students and neighbours in Mangaluru.
+          Active listings from neighbours across India.
         {% endif %}
       </p>
     </div>
@@ -30,7 +30,8 @@
   </div>
 
   <div class="filter-drawer{% if has_active_filters %} is-open{% endif %}" id="browse-filters">
-    <form class="filter-bar" method="get" action="{{ url_for('items.browse') }}">
+    <form class="filter-bar" method="get" action="{{ url_for('items.browse') }}" data-address-group>
+      <script type="application/json" data-districts-json>{{ districts_map|tojson }}</script>
       <div class="filter-bar__field filter-bar__field--search">
         <label class="form-label" for="filter-q">Keyword</label>
         <input
@@ -39,13 +40,13 @@
           type="search"
           class="form-control"
           value="{{ q }}"
-          placeholder="Drill, calculator, tripod..."
+          placeholder="Drill, calculator, city, pincode..."
         >
       </div>
 
       <div class="filter-bar__field">
         <label class="form-label" for="filter-category">Category</label>
-        <select id="filter-category" name="category" class="form-control">
+        <select id="filter-category" name="category" class="form-control form-select">
           <option value="">All categories</option>
           {% for cat in categories %}
             <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
@@ -55,7 +56,7 @@
 
       <div class="filter-bar__field">
         <label class="form-label" for="filter-mode">Mode</label>
-        <select id="filter-mode" name="mode" class="form-control">
+        <select id="filter-mode" name="mode" class="form-control form-select">
           <option value="">Free &amp; paid</option>
           <option value="free" {% if selected_mode == 'free' %}selected{% endif %}>Free only</option>
           <option value="paid" {% if selected_mode == 'paid' %}selected{% endif %}>Paid only</option>
@@ -63,26 +64,37 @@
       </div>
 
       <div class="filter-bar__field">
-        <label class="form-label" for="filter-near">Near area</label>
-        <select id="filter-near" name="near" class="form-control">
-          <option value="">
-            {% if current_user.is_authenticated and current_user.latitude is not none %}
-              My profile area
-            {% else %}
-              Any area
-            {% endif %}
-          </option>
-          {% for preset in area_presets %}
-            <option value="{{ preset.label }}" {% if selected_near == preset.label %}selected{% endif %}>
-              {{ preset.label }}
-            </option>
+        <label class="form-label" for="filter-state">State / UT</label>
+        <select id="filter-state" name="state" class="form-control form-select" data-state-select="true">
+          <option value="">All States / UTs</option>
+          {% for st in states_list %}
+            <option value="{{ st }}" {% if selected_state == st %}selected{% endif %}>{{ st }}</option>
           {% endfor %}
         </select>
       </div>
 
       <div class="filter-bar__field">
+        <label class="form-label" for="filter-district">District</label>
+        <select
+          id="filter-district"
+          name="district"
+          class="form-control form-select"
+          data-district-select="true"
+          data-blank-label="All districts"
+          {% if not selected_state %}disabled{% endif %}
+        >
+          <option value="">{{ "All districts" if selected_state else "Select State first" }}</option>
+          {% if selected_state %}
+            {% for dist in districts_map.get(selected_state, []) %}
+              <option value="{{ dist }}" {% if selected_district == dist %}selected{% endif %}>{{ dist }}</option>
+            {% endfor %}
+          {% endif %}
+        </select>
+      </div>
+
+      <div class="filter-bar__field">
         <label class="form-label" for="filter-distance">Distance</label>
-        <select id="filter-distance" name="distance" class="form-control">
+        <select id="filter-distance" name="distance" class="form-control form-select">
           <option value="">Any distance</option>
           {% for km in distances %}
             <option value="{{ km }}" {% if selected_distance == km %}selected{% endif %}>Within {{ km }} km</option>

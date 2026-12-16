@@ -1,8 +1,19 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% from "_macros.html" import error_summary, form_field, status_badge with context %}
+{% from "_macros.html" import error_summary, form_field, indian_address_picker, status_badge with context %}
 
 {% block title %}{{ item.title }} — SWAPSPACE{% endblock %}
+
+{% block extra_head %}
+{% if current_user.is_authenticated and not is_owner and item.status == "active" %}
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+  crossorigin=""
+>
+{% endif %}
+{% endblock %}
 
 {% block content %}
 <div class="breadcrumb-row">
@@ -88,7 +99,7 @@
         <span class="inline-icon-text">
           {{ icon("map-pin") }}
           <span>
-            {{ item.area_label }}
+            {{ item.public_location_label }}
             {% if distance_km is not none %}
               · {{ distance_km|distance_km }}
             {% endif %}
@@ -161,7 +172,7 @@
             {% if item.security_deposit %}
               · Deposit {{ item.security_deposit|inr }}
             {% endif %}
-            · {{ item.area_label }}
+            · {{ item.public_location_label }}
           </p>
         </div>
       </div>
@@ -204,6 +215,19 @@
               {% set end_date_hint = "No maximum day limit set by owner." %}
             {% endif %}
             {{ form_field(request_form.end_date, required=True, hint=end_date_hint) }}
+          </fieldset>
+
+          <fieldset class="form-fieldset">
+            <legend class="form-fieldset__legend">Your address</legend>
+            {{ indian_address_picker(
+              request_form,
+              "area_locality",
+              districts_map,
+              default_lat=default_lat,
+              default_lng=default_lng,
+              required=True,
+              compact=True
+            ) }}
           </fieldset>
 
           <fieldset class="form-fieldset">
@@ -304,4 +328,15 @@
     </div>
   </aside>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if current_user.is_authenticated and not is_owner and item.status == "active" %}
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+  crossorigin=""
+  defer
+></script>
+{% endif %}
 {% endblock %}

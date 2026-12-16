@@ -579,20 +579,116 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
 
-  // 4. Shared Leaflet approximate-area map picker (runs only on pages with #location-picker-map).
-  var mapEl = document.getElementById("location-picker-map");
-  if (mapEl) {
+  // 4. All-India cascading State/UT -> District dropdowns + optional Leaflet map picker & auto-estimate.
+  document.querySelectorAll("[data-address-group]").forEach(function (group) {
+    var districtsScript = group.querySelector("[data-districts-json]");
+    var districtsMap = {};
+    if (districtsScript) {
+      try {
+        districtsMap = JSON.parse(districtsScript.textContent || "{}") || {};
+      } catch (_err) {
+        districtsMap = {};
+      }
+    }
+
+    var stateSelect = group.querySelector("[data-state-select]");
+    var districtSelect = group.querySelector("[data-district-select]");
+    var houseInput = group.querySelector("[data-addr-house]");
+    var streetInput = group.querySelector("[data-addr-street]");
+    var localityInput = group.querySelector("[data-addr-locality]");
+    var pincodeInput = group.querySelector("[data-addr-pincode]");
+    var mapEl = group.querySelector("[data-location-map]");
+
+    function populateDistricts(stateVal, preserveDistrict) {
+      if (!districtSelect) {
+        return;
+      }
+      var list = (stateVal && districtsMap[stateVal]) || [];
+      var activeLabel = districtSelect.getAttribute("data-blank-label") || "Select district";
+      districtSelect.innerHTML = "";
+
+      var firstOpt = document.createElement("option");
+      firstOpt.value = "";
+      if (!stateVal || !list.length) {
+        firstOpt.textContent = "Select State / UT first";
+        districtSelect.appendChild(firstOpt);
+        districtSelect.value = "";
+        districtSelect.disabled = true;
+        return;
+      }
+
+      firstOpt.textContent = activeLabel;
+      districtSelect.appendChild(firstOpt);
+      list.forEach(function (distName) {
+        var opt = document.createElement("option");
+        opt.value = distName;
+        opt.textContent = distName;
+        districtSelect.appendChild(opt);
+      });
+      districtSelect.disabled = false;
+      if (preserveDistrict && list.indexOf(preserveDistrict) !== -1) {
+        districtSelect.value = preserveDistrict;
+      } else {
+        districtSelect.value = "";
+      }
+    }
+
+    if (stateSelect && districtSelect) {
+      var initialDist = districtSelect.value;
+      if (!stateSelect.value) {
+        populateDistricts("", "");
+      } else if (Object.keys(districtsMap).length) {
+        populateDistricts(stateSelect.value, initialDist);
+      }
+
+      stateSelect.addEventListener("change", function () {
+        if (Object.keys(districtsMap).length || !stateSelect.value) {
+          populateDistricts(stateSelect.value, "");
+          return;
+        }
+        fetch("/api/locations/districts?state_ut=" + encodeURIComponent(stateSelect.value))
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function (data) {
+            if (data && Array.isArray(data.districts)) {
+              districtsMap[stateSelect.value] = data.districts;
+              populateDistricts(stateSelect.value, "");
+            }
+          })
+          .catch(function () {});
+      });
+    }
+
+    if (pincodeInput) {
+      pincodeInput.addEventListener("input", function () {
+        var cleaned = String(pincodeInput.value || "").replace(/\D/g, "").slice(0, 6);
+        if (pincodeInput.value !== cleaned) {
+          pincodeInput.value = cleaned;
+        }
+      });
+    }
+
+    if (!mapEl) {
+      return;
+    }
+
     var latInput = document.getElementById(mapEl.dataset.latInput || "latitude");
     var lngInput = document.getElementById(mapEl.dataset.lngInput || "longitude");
-    var areaInput = document.getElementById(mapEl.dataset.areaInput || "area_label");
-    var statusEl = document.getElementById("map-status-msg");
-    var clearBtn = document.getElementById("clear-location-btn");
-    var presetBtns = document.querySelectorAll("[data-area-preset]");
+    var toggleBtn = group.querySelector("[data-map-toggle]");
+    var mapPanel = group.querySelector("[data-map-panel]");
+    var estimateBtn = group.querySelector("[data-estimate-location]");
+    var clearBtn = group.querySelector("[data-clear-location]");
+    var statusEl = group.querySelector("[data-map-status]");
 
-    var defaultLat = parseFloat(mapEl.dataset.defaultLat || "12.90");
-    var defaultLng = parseFloat(mapEl.dataset.defaultLng || "74.85");
+    var defaultLat = parseFloat(mapEl.dataset.defaultLat || "20.5937");
+    var defaultLng = parseFloat(mapEl.dataset.defaultLng || "78.9629");
     var leafletMap = null;
     var leafletMarker = null;
+    var manualPin = Boolean(
+      latInput && lngInput && latInput.value.trim() && lngInput.value.trim()
+    );
+    var estimateTimer = null;
 
     function roundToSix(num) {
       return (Math.round(num * 1000000) / 1000000).toFixed(6);
@@ -606,16 +702,72 @@ document.addEventListener("DOMContentLoaded", function () {
       statusEl.classList.toggle("map-status--error", Boolean(isError));
     }
 
-    function syncInputsFromCoords(lat, lng) {
-      var rLat = roundToSix(lat);
-      var rLng = roundToSix(lng);
-      if (latInput) {
-        latInput.value = rLat;
+    function ensureMapInitialized() {
+      if (leafletMap || typeof L === "undefined") {
+        return;
       }
-      if (lngInput) {
-        lngInput.value = rLng;
+      var existingLat = latInput ? parseFloat(latInput.value) : NaN;
+      var existingLng = lngInput ? parseFloat(lngInput.value) : NaN;
+      var hasCoords = !isNaN(existingLat) && !isNaN(existingLng);
+      var startLat = hasCoords ? existingLat : defaultLat;
+      var startLng = hasCoords ? existingLng : defaultLng;
+      var startZoom = hasCoords ? 13 : 5;
+
+      leafletMap = L.map(mapEl).setView([startLat, startLng], startZoom);
+
+      var tileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      });
+
+      var tileErrorShown = false;
+      tileLayer.on("tileerror", function () {
+        if (!tileErrorShown) {
+          tileErrorShown = true;
+          setStatus(
+            "Map tiles could not load cleanly. Your address will still be estimated automatically.",
+            true
+          );
+        }
+      });
+      tileLayer.addTo(leafletMap);
+
+      window.setTimeout(function () {
+        if (leafletMap) {
+          leafletMap.invalidateSize(false);
+        }
+      }, 150);
+      window.addEventListener("load", function () {
+        if (leafletMap) {
+          leafletMap.invalidateSize(false);
+        }
+      });
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(function () {
+          if (leafletMap) {
+            leafletMap.invalidateSize(false);
+          }
+        }).observe(mapEl);
       }
-      setStatus("Selected coordinates: " + rLat + ", " + rLng, false);
+
+      if (hasCoords) {
+        updateMarker(existingLat, existingLng, true);
+        setStatus(
+          "Selected pin coordinates: " + roundToSix(existingLat) + ", " + roundToSix(existingLng),
+          false
+        );
+      } else {
+        setStatus(
+          "Optional: click on the map to drop a pin, or enter your address above to estimate automatically.",
+          false
+        );
+      }
+
+      leafletMap.on("click", function (e) {
+        manualPin = true;
+        setCoordinates(e.latlng.lat, e.latlng.lng, false, true);
+      });
     }
 
     function updateMarker(lat, lng, shouldPan) {
@@ -626,7 +778,8 @@ document.addEventListener("DOMContentLoaded", function () {
         leafletMarker = L.marker([lat, lng], { draggable: true }).addTo(leafletMap);
         leafletMarker.on("dragend", function () {
           var pos = leafletMarker.getLatLng();
-          syncInputsFromCoords(pos.lat, pos.lng);
+          manualPin = true;
+          syncInputsFromCoords(pos.lat, pos.lng, true);
         });
       } else {
         leafletMarker.setLatLng([lat, lng]);
@@ -636,13 +789,36 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
 
-    function setCoordinates(lat, lng, shouldPan) {
-      syncInputsFromCoords(lat, lng);
-      // Place the pin at the exact clicked/chosen point so it never jumps away from the cursor.
+    function syncInputsFromCoords(lat, lng, isManual) {
+      var rLat = roundToSix(lat);
+      var rLng = roundToSix(lng);
+      if (latInput) {
+        latInput.value = rLat;
+      }
+      if (lngInput) {
+        lngInput.value = rLng;
+      }
+      if (isManual) {
+        setStatus("Pinned location on map: " + rLat + ", " + rLng, false);
+      } else {
+        setStatus(
+          "Estimated location marked on map from address: " +
+            rLat +
+            ", " +
+            rLng +
+            " (click map to adjust)",
+          false
+        );
+      }
+    }
+
+    function setCoordinates(lat, lng, shouldPan, isManual) {
+      syncInputsFromCoords(lat, lng, isManual);
       updateMarker(lat, lng, Boolean(shouldPan));
     }
 
     function clearCoordinates() {
+      manualPin = false;
       if (latInput) {
         latInput.value = "";
       }
@@ -653,33 +829,141 @@ document.addEventListener("DOMContentLoaded", function () {
         leafletMap.removeLayer(leafletMarker);
         leafletMarker = null;
       }
-      setStatus("Location cleared.", false);
+      setStatus("Pin cleared. Location will be estimated automatically from your address.", false);
+    }
+
+    function openMapPanel() {
+      if (mapPanel && mapPanel.hidden) {
+        mapPanel.hidden = false;
+      }
+      if (toggleBtn) {
+        toggleBtn.setAttribute("aria-expanded", "true");
+      }
+      ensureMapInitialized();
+      window.setTimeout(function () {
+        if (leafletMap) {
+          leafletMap.invalidateSize(true);
+        }
+      }, 60);
+    }
+
+    function runAddressEstimate(openPanel) {
+      var sVal = stateSelect ? stateSelect.value.trim() : "";
+      var dVal = districtSelect ? districtSelect.value.trim() : "";
+      var lVal = localityInput ? localityInput.value.trim() : "";
+      var stVal = streetInput ? streetInput.value.trim() : "";
+      var pVal = pincodeInput ? pincodeInput.value.trim() : "";
+      var hasReadyAddress = Boolean((sVal && dVal) || /^[1-9][0-9]{5}$/.test(pVal));
+      if (!hasReadyAddress) {
+        return;
+      }
+      var query =
+        "/api/locations/estimate?state_ut=" +
+        encodeURIComponent(sVal) +
+        "&district=" +
+        encodeURIComponent(dVal) +
+        "&locality=" +
+        encodeURIComponent(lVal) +
+        "&street=" +
+        encodeURIComponent(stVal) +
+        "&pincode=" +
+        encodeURIComponent(pVal);
+
+      fetch(query, { headers: { Accept: "application/json" } })
+        .then(function (resp) {
+          return resp.ok ? resp.json() : null;
+        })
+        .then(function (data) {
+          if (!data || !data.ok || manualPin) {
+            return;
+          }
+          var estLat = parseFloat(data.latitude);
+          var estLng = parseFloat(data.longitude);
+          if (isNaN(estLat) || isNaN(estLng)) {
+            return;
+          }
+          if (openPanel) {
+            openMapPanel();
+          }
+          setCoordinates(estLat, estLng, true, false);
+        })
+        .catch(function () {});
+    }
+
+    function scheduleAutoEstimate() {
+      if (manualPin) {
+        return;
+      }
+      window.clearTimeout(estimateTimer);
+      estimateTimer = window.setTimeout(function () {
+        runAddressEstimate(false);
+      }, 450);
     }
 
     if (clearBtn) {
       clearBtn.addEventListener("click", clearCoordinates);
     }
 
-    presetBtns.forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var presetLabel = btn.getAttribute("data-preset-label");
-        var pLat = parseFloat(btn.getAttribute("data-preset-lat"));
-        var pLng = parseFloat(btn.getAttribute("data-preset-lng"));
-        if (areaInput && presetLabel) {
-          areaInput.value = presetLabel;
-        }
-        if (!isNaN(pLat) && !isNaN(pLng)) {
-          setCoordinates(pLat, pLng, true);
+    if (estimateBtn) {
+      estimateBtn.addEventListener("click", function () {
+        manualPin = false;
+        openMapPanel();
+        runAddressEstimate(true);
+      });
+    }
+
+    if (toggleBtn && mapPanel) {
+      toggleBtn.addEventListener("click", function () {
+        var willOpen = mapPanel.hidden;
+        if (willOpen) {
+          openMapPanel();
+          if (!manualPin && !(latInput && latInput.value.trim())) {
+            runAddressEstimate(false);
+          }
+        } else {
+          mapPanel.hidden = true;
+          toggleBtn.setAttribute("aria-expanded", "false");
         }
       });
-    });
+    }
+
+    if (districtSelect) {
+      districtSelect.addEventListener("change", scheduleAutoEstimate);
+    }
+    if (localityInput) {
+      localityInput.addEventListener("change", scheduleAutoEstimate);
+    }
+    if (houseInput) {
+      houseInput.addEventListener("change", scheduleAutoEstimate);
+    }
+    if (streetInput) {
+      streetInput.addEventListener("change", scheduleAutoEstimate);
+    }
+    if (pincodeInput) {
+      pincodeInput.addEventListener("input", function () {
+        if (/^[1-9][0-9]{5}$/.test(pincodeInput.value.trim())) {
+          scheduleAutoEstimate();
+        }
+      });
+      pincodeInput.addEventListener("change", scheduleAutoEstimate);
+    }
 
     function syncMarkerFromInputs() {
       if (!latInput || !lngInput) {
         return;
       }
-      var iLat = parseFloat(latInput.value);
-      var iLng = parseFloat(lngInput.value);
+      var rawLat = latInput.value.trim();
+      var rawLng = lngInput.value.trim();
+      if (!rawLat && !rawLng) {
+        manualPin = false;
+        if (leafletMap && leafletMarker) {
+          leafletMap.removeLayer(leafletMarker);
+          leafletMarker = null;
+        }
+        return;
+      }
+      var iLat = parseFloat(rawLat);
+      var iLng = parseFloat(rawLng);
       if (
         !isNaN(iLat) &&
         !isNaN(iLng) &&
@@ -688,11 +972,9 @@ document.addEventListener("DOMContentLoaded", function () {
         iLng >= -180 &&
         iLng <= 180
       ) {
+        manualPin = true;
         updateMarker(iLat, iLng, true);
-        setStatus(
-          "Selected coordinates: " + roundToSix(iLat) + ", " + roundToSix(iLng),
-          false
-        );
+        setStatus("Selected coordinates: " + roundToSix(iLat) + ", " + roundToSix(iLng), false);
       }
     }
 
@@ -705,70 +987,21 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (typeof L === "undefined") {
       mapEl.innerHTML =
-        '<div class="map-fallback">Map library could not load. Choose a Mangaluru preset above or enter approximate coordinates below.</div>';
-      setStatus("Map offline — area presets and coordinate inputs still work.", true);
-    } else {
-      var existingLat = latInput ? parseFloat(latInput.value) : NaN;
-      var existingLng = lngInput ? parseFloat(lngInput.value) : NaN;
-      var startLat = !isNaN(existingLat) ? existingLat : defaultLat;
-      var startLng = !isNaN(existingLng) ? existingLng : defaultLng;
-
-      leafletMap = L.map(mapEl).setView([startLat, startLng], 13);
-
-      var tileLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 18,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      });
-
-      var tileErrorShown = false;
-      tileLayer.on("tileerror", function () {
-        if (!tileErrorShown) {
-          tileErrorShown = true;
-          setStatus(
-            "Map tiles could not load cleanly. You can still click the map, choose a preset above, or enter coordinates below.",
-            true
-          );
-        }
-      });
-      tileLayer.addTo(leafletMap);
-
-      // Recompute Leaflet container dimensions after layout/images settle so clicks map accurately.
-      window.setTimeout(function () {
-        leafletMap.invalidateSize(false);
-      }, 150);
-      window.addEventListener("load", function () {
-        leafletMap.invalidateSize(false);
-      });
-      if (typeof ResizeObserver !== "undefined") {
-        new ResizeObserver(function () {
-          leafletMap.invalidateSize(false);
-        }).observe(mapEl);
+        '<div class="map-fallback">Map library could not load. Location will be estimated automatically from your address or coordinate fields below.</div>';
+      setStatus("Map offline — address estimation and coordinate inputs still work.", true);
+    } else if (!mapPanel || !mapPanel.hidden) {
+      ensureMapInitialized();
+      if (!manualPin && ((districtSelect && districtSelect.value) || (pincodeInput && /^[1-9][0-9]{5}$/.test(pincodeInput.value)))) {
+        runAddressEstimate(false);
       }
-
-      if (!isNaN(existingLat) && !isNaN(existingLng)) {
-        updateMarker(existingLat, existingLng, true);
-        setStatus(
-          "Current coordinates: " + roundToSix(existingLat) + ", " + roundToSix(existingLng),
-          false
-        );
-      } else {
-        setStatus("Click on the map or choose a Mangaluru preset to set your approximate area.", false);
-      }
-
-      leafletMap.on("click", function (e) {
-        setCoordinates(e.latlng.lat, e.latlng.lng, false);
-      });
     }
-  }
+  });
 
   // 5. One-time Android phone browser popup inviting link visitors to download the APK.
   var apkModal = document.getElementById("apk-install-modal");
   if (apkModal) {
     var APK_SEEN_KEY = "swapspace_apk_prompt_seen";
     var IN_APP_SESSION_KEY = "swapspace_in_android_app";
-    var androidPkg = (
-      apkModal.getAttribute("data-android-package") || "app.swapspace.mangaluru"
-    ).toLowerCase();
 
     function readCookieFlag(name) {
       try {
@@ -807,7 +1040,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function isRunningInDownloadedApp() {
       var ref = (document.referrer || "").toLowerCase();
-      if (ref.indexOf("android-app://" + androidPkg) === 0) {
+      if (ref.indexOf("android-app://app.swapspace.") === 0) {
         try {
           window.sessionStorage.setItem(IN_APP_SESSION_KEY, "1");
         } catch (_err) {}

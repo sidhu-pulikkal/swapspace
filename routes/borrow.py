@@ -8,14 +8,27 @@ from flask import Blueprint, abort, current_app, flash, jsonify, redirect, rende
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
 from sqlalchemy.orm import selectinload
-from wtforms import DateField, TextAreaField
+from wtforms import DateField, SelectField, StringField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional
 
 from extensions import db
+from india_locations import (
+    get_state_districts_map,
+    resolve_or_estimate_coordinates,
+    state_select_choices,
+    sync_district_choices,
+    validate_indian_address_form,
+)
 from models import BorrowRequest, Item, Notification, PushSubscription, Review, utc_now
 from push_service import is_push_configured
 from routes.reviews import compute_trust_summary
-from utils import get_ist_timezone, haversine_km, user_has_phone
+from utils import (
+    DEFAULT_MAP_LAT,
+    DEFAULT_MAP_LNG,
+    get_ist_timezone,
+    haversine_km,
+    user_has_phone,
+)
 
 borrow_bp = Blueprint("borrow", __name__, url_prefix="/borrow")
 
@@ -49,6 +62,8 @@ class BorrowRequestForm(FlaskForm):
     def __init__(self, max_borrow_days=None, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.max_borrow_days = max_borrow_days
+        self.state_ut.choices = state_select_choices()
+        sync_district_choices(self)
 
     start_date = DateField(
         "Start date",
@@ -60,6 +75,43 @@ class BorrowRequestForm(FlaskForm):
         format="%Y-%m-%d",
         validators=[DataRequired(message="Choose an end date.")],
     )
+    state_ut = SelectField("State / UT", choices=[], validate_choice=False)
+    district = SelectField("District", choices=[], validate_choice=False)
+    house_flat = StringField(
+        "House / Flat no.",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=120)],
+    )
+    street = StringField(
+        "Street",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=120)],
+    )
+    area_locality = StringField(
+        "Area / Locality",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=120)],
+    )
+    landmark = StringField(
+        "Landmark (optional)",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=120)],
+    )
+    pincode = StringField(
+        "Pincode",
+        filters=[_strip_text],
+        validators=[Optional(), Length(max=10)],
+    )
+    latitude = StringField(
+        "Latitude (optional)",
+        filters=[_strip_text],
+        validators=[Optional()],
+    )
+    longitude = StringField(
+        "Longitude (optional)",
+        filters=[_strip_text],
+        validators=[Optional()],
+    )
     message = TextAreaField(
         "Message to owner (optional)",
         filters=[_strip_text],
@@ -70,25 +122,29 @@ class BorrowRequestForm(FlaskForm):
     )
 
     def validate(self, extra_validators=None):
+        sync_district_choices(self)
         ok = super().validate(extra_validators=extra_validators)
-        if not ok:
-            return False
+        if not validate_indian_address_form(
+            self, area_field_name="area_locality", required=True
+        ):
+            ok = False
 
         today = _today_ist()
-        if self.start_date.data < today:
+        if self.start_date.data and self.start_date.data < today:
             self.start_date.errors.append("Start date cannot be in the past.")
             ok = False
-        if self.end_date.data < self.start_date.data:
-            self.end_date.errors.append("End date cannot be before the start date.")
-            ok = False
-        elif self.max_borrow_days is not None:
-            duration_days = (self.end_date.data - self.start_date.data).days + 1
-            if duration_days > self.max_borrow_days:
-                day_word = "day" if self.max_borrow_days == 1 else "days"
-                self.end_date.errors.append(
-                    f"Owner allows borrowing this item for at most {self.max_borrow_days} {day_word}."
-                )
+        if self.start_date.data and self.end_date.data:
+            if self.end_date.data < self.start_date.data:
+                self.end_date.errors.append("End date cannot be before the start date.")
                 ok = False
+            elif self.max_borrow_days is not None:
+                duration_days = (self.end_date.data - self.start_date.data).days + 1
+                if duration_days > self.max_borrow_days:
+                    day_word = "day" if self.max_borrow_days == 1 else "days"
+                    self.end_date.errors.append(
+                        f"Owner allows borrowing this item for at most {self.max_borrow_days} {day_word}."
+                    )
+                    ok = False
         return ok
 
 
@@ -172,12 +228,32 @@ def create_request(item_id):
                     "Those dates overlap with an approved booking. Check unavailable dates."
                 )
             else:
+                req_lat, req_lng, _estimated = resolve_or_estimate_coordinates(
+                    form.latitude.data,
+                    form.longitude.data,
+                    state_ut=form.state_ut.data,
+                    district=form.district.data,
+                    locality=form.area_locality.data,
+                    pincode=form.pincode.data,
+                    street=form.street.data,
+                    allow_external=not bool(current_app.config.get("TESTING")),
+                    require_result=True,
+                )
                 req = BorrowRequest(
                     item_id=item.id,
                     borrower_id=current_user.id,
                     start_date=form.start_date.data,
                     end_date=form.end_date.data,
                     message=form.message.data or None,
+                    state_ut=form.state_ut.data,
+                    district=form.district.data,
+                    house_flat=form.house_flat.data,
+                    street=form.street.data,
+                    area_locality=form.area_locality.data,
+                    landmark=form.landmark.data or None,
+                    pincode=form.pincode.data,
+                    latitude=req_lat,
+                    longitude=req_lng,
                     status="pending",
                 )
                 db.session.add(req)
@@ -219,6 +295,9 @@ def create_request(item_id):
             is_owner=False,
             request_form=form,
             owner_trust=compute_trust_summary(item.owner_id),
+            districts_map=get_state_districts_map(),
+            default_lat=DEFAULT_MAP_LAT,
+            default_lng=DEFAULT_MAP_LNG,
         ),
         400,
     )

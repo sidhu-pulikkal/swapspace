@@ -137,6 +137,28 @@
           <dd>{{ req.decision_reason }}</dd>
         </div>
       {% endif %}
+      <div class="detail-kv-row">
+        <dt>Item area</dt>
+        <dd>{{ req.item.public_location_label }}</dd>
+      </div>
+      {% if req.state_ut or req.district or req.area_locality %}
+        <div class="detail-kv-row">
+          <dt>Borrower area</dt>
+          <dd>
+            {% if show_phones or is_borrower %}
+              {{ [req.house_flat, req.street, req.area_locality, req.landmark, req.district, req.state_ut, req.pincode]|select|join(", ") }}
+            {% else %}
+              {{ [req.area_locality, req.district, req.state_ut]|select|join(", ") }}
+            {% endif %}
+          </dd>
+        </div>
+      {% endif %}
+      {% if show_phones and (req.item.house_flat or req.item.street or req.item.pincode) %}
+        <div class="detail-kv-row">
+          <dt>Pickup address</dt>
+          <dd>{{ [req.item.house_flat, req.item.street, req.item.area_label, req.item.landmark, req.item.district, req.item.state_ut, req.item.pincode]|select|join(", ") }}</dd>
+        </div>
+      {% endif %}
     </dl>
 
     <div class="contact-box">
@@ -176,7 +198,7 @@
                 type="text"
                 maxlength="300"
                 class="form-control"
-                placeholder="For example: Pickup near AJIET gate at 5 pm"
+                placeholder="For example: Pickup near the metro station or main gate at 5 pm"
               >
             </div>
             <button type="submit" class="btn btn-primary">Approve request</button>

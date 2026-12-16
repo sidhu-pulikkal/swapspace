@@ -1,6 +1,6 @@
-# SWAPSPACE — Hyperlocal Peer-to-Peer Borrowing (Mangaluru)
+# SWAPSPACE — Peer-to-Peer Borrowing Across India
 
-SWAPSPACE is a hyperlocal peer-to-peer borrowing web application for students and neighbours in Mangaluru, supporting both local testing (MySQL 8 + local uploads) and cloud production deployment on Vercel (PostgreSQL + Vercel Blob), plus a packaged Android APK via Trusted Web Activity.
+SWAPSPACE is a peer-to-peer borrowing web application for communities and neighbours across India, supporting both local testing (MySQL 8 + local uploads) and cloud production deployment on Vercel (PostgreSQL + Vercel Blob), plus a packaged Android APK via Trusted Web Activity.
 
 ## Download Android App (APK)
 
@@ -67,7 +67,7 @@ Edit `.env` and set:
 python init_db.py
 ```
 
-### 5. Optional: Seed temporary Mangaluru demo data or promote an admin
+### 5. Optional: Seed temporary demo data or promote an admin
 **Temporary demo seeder** (refuses to run unless `APP_ENV=development`; uses `@example.com` emails and local-only password `SwapTest123!`):
 ```bat
 python seed_demo.py

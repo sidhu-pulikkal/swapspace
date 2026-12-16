@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% from "_macros.html" import error_summary, form_field %}
+{% from "_macros.html" import error_summary, form_field, indian_address_picker %}
 
 {% block title %}Edit profile — SWAPSPACE{% endblock %}
 
@@ -18,7 +18,7 @@
   <div class="page-header">
     <h1 id="edit-profile-heading">Edit profile</h1>
     <p class="page-subtitle">
-      Set your display name, optional private phone, and approximate neighbourhood in Mangaluru.
+      Set your display name, optional private phone, and approximate address.
     </p>
   </div>
 
@@ -33,55 +33,16 @@
         hint="Optional. Never shown publicly; shared only with the other person after a borrow request is approved.",
         placeholder="For example, 9876543210"
       ) }}
-      {{ form_field(
-        form.area_label,
-        hint="For example: Kottara Chowki, Kavoor, Kadri, Bejai, Lalbagh, or Surathkal.",
-        placeholder="Kadri"
+
+      {{ indian_address_picker(
+        form,
+        "area_label",
+        districts_map,
+        default_lat=default_lat,
+        default_lng=default_lng,
+        required=False,
+        compact=False
       ) }}
-
-      <div class="map-picker-block">
-        <div class="map-picker-block__header">
-          <span class="form-label">Pick your approximate area on the map</span>
-          <button type="button" class="btn btn-secondary btn-sm" id="clear-location-btn">
-            Clear location
-          </button>
-        </div>
-
-        <div class="area-presets" role="group" aria-label="Quick Mangaluru area presets">
-          {% for preset in area_presets %}
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm"
-              data-area-preset
-              data-preset-label="{{ preset.label }}"
-              data-preset-lat="{{ preset.lat }}"
-              data-preset-lng="{{ preset.lng }}"
-            >
-              {{ icon("map-pin") }}
-              <span>{{ preset.label }}</span>
-            </button>
-          {% endfor %}
-        </div>
-
-        <div
-          id="location-picker-map"
-          class="map-canvas"
-          data-default-lat="{{ default_lat }}"
-          data-default-lng="{{ default_lng }}"
-          data-lat-input="latitude"
-          data-lng-input="longitude"
-          data-area-input="area_label"
-          aria-label="Approximate area map picker"
-        ></div>
-
-        <p class="map-note">Shown as an approximate area, not an exact address.</p>
-        <p class="map-status" id="map-status-msg" role="status"></p>
-
-        <div class="coord-grid">
-          {{ form_field(form.latitude, hint="Up to 6 decimals (e.g. 12.891234).") }}
-          {{ form_field(form.longitude, hint="Up to 6 decimals (e.g. 74.851234).") }}
-        </div>
-      </div>
 
       <div class="form-actions form-actions--row">
         <button type="submit" class="btn btn-primary">Save profile</button>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% from "_macros.html" import error_summary, form_field %}
+{% from "_macros.html" import error_summary, form_field, indian_address_picker %}
 
 {% block title %}{{ "Edit item" if item else "List an item" }} — SWAPSPACE{% endblock %}
 
@@ -18,7 +18,7 @@
   <div class="page-header">
     <h1 id="item-form-heading">{{ "Edit item" if item else "List an item" }}</h1>
     <p class="page-subtitle">
-      Add honest details, up to {{ max_photos }} photos, and choose an approximate pickup area in Mangaluru.
+      Add honest details, up to {{ max_photos }} photos, and the item's pickup address.
     </p>
   </div>
 
@@ -150,53 +150,15 @@
         {% endif %}
       </div>
 
-      {{ form_field(
-        form.area_label,
-        hint="For example: Kottara Chowki, Kavoor, Kadri, Bejai, Lalbagh, or Surathkal.",
+      {{ indian_address_picker(
+        form,
+        "area_label",
+        districts_map,
+        default_lat=default_lat,
+        default_lng=default_lng,
         required=True,
-        placeholder="Kottara Chowki"
+        compact=False
       ) }}
-
-      <div class="map-picker-block">
-        <div class="map-picker-block__header">
-          <span class="form-label">Pick approximate item location <span class="form-required" aria-hidden="true">*</span></span>
-        </div>
-
-        <div class="area-presets" role="group" aria-label="Quick Mangaluru area presets">
-          {% for preset in area_presets %}
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm"
-              data-area-preset
-              data-preset-label="{{ preset.label }}"
-              data-preset-lat="{{ preset.lat }}"
-              data-preset-lng="{{ preset.lng }}"
-            >
-              {{ icon("map-pin") }}
-              <span>{{ preset.label }}</span>
-            </button>
-          {% endfor %}
-        </div>
-
-        <div
-          id="location-picker-map"
-          class="map-canvas"
-          data-default-lat="{{ default_lat }}"
-          data-default-lng="{{ default_lng }}"
-          data-lat-input="latitude"
-          data-lng-input="longitude"
-          data-area-input="area_label"
-          aria-label="Approximate item location map picker"
-        ></div>
-
-        <p class="map-note">Shown as an approximate area, not an exact address.</p>
-        <p class="map-status" id="map-status-msg" role="status"></p>
-
-        <div class="coord-grid">
-          {{ form_field(form.latitude, required=True, hint="Up to 6 decimals (e.g. 12.891234).") }}
-          {{ form_field(form.longitude, required=True, hint="Up to 6 decimals (e.g. 74.851234).") }}
-        </div>
-      </div>
 
       {% if form.errors or photo_errors %}
         <p class="form-errors section-gap-sm" role="alert">

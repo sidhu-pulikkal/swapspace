@@ -7,7 +7,7 @@
 
 
 {# Form field with label above input, optional hint, and inline validation errors. #}
-{% macro form_field(field, hint="", required=False, placeholder="", rows=4) -%}
+{% macro form_field(field, hint="", required=False, placeholder="", rows=4, disabled=False, extra_attrs_map=None) -%}
   {%- set has_errors = field.errors|length > 0 -%}
   {%- set described_by = [] -%}
   {%- if hint -%}{%- set _ = described_by.append(field.id ~ "-hint") -%}{%- endif -%}
@@ -25,10 +25,16 @@
     {%- if placeholder -%}
       {%- set _ = extra_attrs.update({"placeholder": placeholder}) -%}
     {%- endif -%}
+    {%- if disabled -%}
+      {%- set _ = extra_attrs.update({"disabled": True}) -%}
+    {%- endif -%}
     {%- if field.type == "TextAreaField" -%}
       {%- set _ = extra_attrs.update({"class": "form-control form-textarea", "rows": rows}) -%}
     {%- elif field.type == "SelectField" -%}
       {%- set _ = extra_attrs.update({"class": "form-control form-select"}) -%}
+    {%- endif -%}
+    {%- if extra_attrs_map -%}
+      {%- set _ = extra_attrs.update(extra_attrs_map) -%}
     {%- endif -%}
 
     {{ field(**extra_attrs) }}
@@ -147,7 +153,7 @@
           {% if distance_km is not none %}
             {{ distance_km|distance_km }} ·
           {% endif %}
-          {{ item.area_label }}
+          {{ item.public_location_label }}
         </p>
       </div>
     </a>
@@ -195,5 +201,135 @@
         {% endif %}
       </div>
     {% endif %}
+  </div>
+{%- endmacro %}
+
+
+{# Shared structured Indian address + optional Leaflet map picker with auto-estimation. #}
+{% macro indian_address_picker(
+  form,
+  area_field_name,
+  districts_map,
+  default_lat=20.5937,
+  default_lng=78.9629,
+  required=True,
+  compact=False
+) -%}
+  {%- set area_field = form[area_field_name] -%}
+  {%- set has_selected_state = (form.state_ut.data or "").strip() != "" -%}
+  {%- set has_saved_coords = (form.latitude.data or "").strip() != "" and (form.longitude.data or "").strip() != "" -%}
+  {%- set map_starts_open = (not compact) or has_saved_coords or form.latitude.errors or form.longitude.errors -%}
+  <div
+    class="address-picker-group"
+    data-address-group
+    data-district-target="{{ form.district.id }}"
+    data-state-source="{{ form.state_ut.id }}"
+  >
+    <script type="application/json" data-districts-json>{{ districts_map|tojson }}</script>
+
+    <div class="form-row-2">
+      {{ form_field(
+        form.state_ut,
+        required=required,
+        extra_attrs_map={"data-state-select": "true"}
+      ) }}
+      {{ form_field(
+        form.district,
+        required=required,
+        disabled=(not has_selected_state),
+        extra_attrs_map={"data-district-select": "true"}
+      ) }}
+    </div>
+
+    <div class="form-row-2">
+      {{ form_field(
+        form.house_flat,
+        required=required,
+        placeholder="For example, Flat 4B or No. 12",
+        extra_attrs_map={"data-addr-house": "true"}
+      ) }}
+      {{ form_field(
+        form.street,
+        required=required,
+        placeholder="For example, 12th Main Road",
+        extra_attrs_map={"data-addr-street": "true"}
+      ) }}
+    </div>
+
+    <div class="form-row-2">
+      {{ form_field(
+        area_field,
+        required=required,
+        placeholder="For example, Indiranagar or Andheri West",
+        extra_attrs_map={"data-addr-locality": "true"}
+      ) }}
+      {{ form_field(
+        form.landmark,
+        required=False,
+        placeholder="Optional (near park, temple, metro)",
+        extra_attrs_map={"data-addr-landmark": "true"}
+      ) }}
+    </div>
+
+    {{ form_field(
+      form.pincode,
+      required=required,
+      hint="6-digit Indian PIN code (exact address details stay private until approved).",
+      placeholder="For example, 560038",
+      extra_attrs_map={
+        "inputmode": "numeric",
+        "maxlength": "6",
+        "pattern": "[1-9][0-9]{5}",
+        "data-addr-pincode": "true"
+      }
+    ) }}
+
+    <div class="map-picker-block" data-map-block>
+      <div class="map-picker-block__header">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          data-map-toggle
+          aria-expanded="{{ 'true' if map_starts_open else 'false' }}"
+        >
+          {{ icon("map-pin") }}
+          <span>Select location on map (optional)</span>
+        </button>
+        <div class="map-picker-block__tools">
+          <button type="button" class="btn btn-secondary btn-sm" data-estimate-location>
+            Estimate from address
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="clear-location-btn" data-clear-location>
+            Clear pin
+          </button>
+        </div>
+      </div>
+
+      <p class="field-hint">
+        Drop a pin on the map if you like, or leave it blank to estimate automatically from your State, District, Locality, and Pincode.
+      </p>
+
+      <div class="map-collapsible" data-map-panel {% if not map_starts_open %}hidden{% endif %}>
+        <div
+          id="location-picker-map"
+          class="map-canvas"
+          data-location-map
+          data-default-lat="{{ default_lat }}"
+          data-default-lng="{{ default_lng }}"
+          data-lat-input="{{ form.latitude.id }}"
+          data-lng-input="{{ form.longitude.id }}"
+          data-area-input="{{ area_field.id }}"
+          aria-label="Approximate location map picker"
+        ></div>
+
+        <p class="map-note">Shown as an approximate area, not an exact address.</p>
+        <p class="map-status" id="map-status-msg" data-map-status role="status"></p>
+
+        <div class="coord-grid">
+          {{ form_field(form.latitude, required=False, hint="Optional. Filled automatically if blank.", extra_attrs_map={"data-coord-lat": "true"}) }}
+          {{ form_field(form.longitude, required=False, hint="Optional. Filled automatically if blank.", extra_attrs_map={"data-coord-lng": "true"}) }}
+        </div>
+      </div>
+    </div>
   </div>
 {%- endmacro %}

@@ -154,17 +154,9 @@ def delete_uploaded_file(upload_folder, filename, blob_token=None):
             pass
 
 
-# Default Mangaluru map centre and common approximate area presets (rounded to 2 decimals).
-MANGALURU_DEFAULT_LAT = 12.90
-MANGALURU_DEFAULT_LNG = 74.85
-MANGALURU_AREA_PRESETS = [
-    {"label": "Kottara Chowki", "lat": "12.91", "lng": "74.83"},
-    {"label": "Kavoor", "lat": "12.93", "lng": "74.86"},
-    {"label": "Kadri", "lat": "12.89", "lng": "74.85"},
-    {"label": "Bejai", "lat": "12.89", "lng": "74.85"},
-    {"label": "Lalbagh", "lat": "12.88", "lng": "74.84"},
-    {"label": "Surathkal", "lat": "12.97", "lng": "74.78"},
-]
+# Default India map centre when no user or address coordinates are set yet.
+DEFAULT_MAP_LAT = 20.5937
+DEFAULT_MAP_LNG = 78.9629
 
 
 def round_coord(value):

@@ -1,7 +1,7 @@
 {
-  "name": "SWAPSPACE — Borrow nearby in Mangaluru",
+  "name": "SWAPSPACE — Borrow nearby",
   "short_name": "SWAPSPACE",
-  "description": "Hyperlocal peer-to-peer borrowing for students and neighbours in Mangaluru.",
+  "description": "Peer-to-peer borrowing for communities and neighbours across India.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
