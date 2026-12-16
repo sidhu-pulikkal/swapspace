@@ -4,7 +4,7 @@ Borrow requests and in-app notifications blueprint for SWAPSPACE.
 
 from datetime import datetime, timezone
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
 from sqlalchemy.orm import selectinload
@@ -12,7 +12,8 @@ from wtforms import DateField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional
 
 from extensions import db
-from models import BorrowRequest, Item, Notification, Review, utc_now
+from models import BorrowRequest, Item, Notification, PushSubscription, Review, utc_now
+from push_service import is_push_configured
 from routes.reviews import compute_trust_summary
 from utils import get_ist_timezone, haversine_km, user_has_phone
 
@@ -504,7 +505,139 @@ def notifications():
         .scalars()
         .all()
     )
-    return render_template("notifications/list.html", notifications=items_list)
+    device_count = (
+        db.session.execute(
+            db.select(db.func.count(PushSubscription.id)).where(
+                PushSubscription.user_id == current_user.id
+            )
+        ).scalar_one()
+        or 0
+    )
+    return render_template(
+        "notifications/list.html",
+        notifications=items_list,
+        push_configured=is_push_configured(current_app.config),
+        push_device_count=int(device_count),
+    )
+
+
+@borrow_bp.route("/notifications/subscribe", methods=["POST"])
+@login_required
+def subscribe_push():
+    """Save or update a browser / Android push subscription for the logged-in user."""
+    if not is_push_configured(current_app.config):
+        return jsonify({"ok": False, "error": "Push notifications are not enabled on this server."}), 503
+
+    payload = request.get_json(silent=True) or {}
+    endpoint = (payload.get("endpoint") or "").strip()
+    keys = payload.get("keys") if isinstance(payload.get("keys"), dict) else {}
+    p256dh = (keys.get("p256dh") or "").strip()
+    auth = (keys.get("auth") or "").strip()
+
+    if not endpoint.startswith("https://") or len(endpoint) > 500:
+        return jsonify({"ok": False, "error": "Invalid push endpoint."}), 400
+    if not (10 <= len(p256dh) <= 255) or not (8 <= len(auth) <= 255):
+        return jsonify({"ok": False, "error": "Invalid push encryption keys."}), 400
+
+    ua = (request.user_agent.string or "").strip()[:200] or None
+    existing = db.session.execute(
+        db.select(PushSubscription).where(PushSubscription.endpoint == endpoint)
+    ).scalar_one_or_none()
+    if existing is not None:
+        # Re-bind this device endpoint strictly to the active account on shared devices.
+        existing.user_id = current_user.id
+        existing.p256dh = p256dh
+        existing.auth = auth
+        existing.user_agent = ua
+    else:
+        db.session.add(
+            PushSubscription(
+                user_id=current_user.id,
+                endpoint=endpoint,
+                p256dh=p256dh,
+                auth=auth,
+                user_agent=ua,
+            )
+        )
+    db.session.commit()
+
+    device_count = (
+        db.session.execute(
+            db.select(db.func.count(PushSubscription.id)).where(
+                PushSubscription.user_id == current_user.id
+            )
+        ).scalar_one()
+        or 0
+    )
+    return jsonify({"ok": True, "subscription_count": int(device_count)}), 200
+
+
+@borrow_bp.route("/notifications/unsubscribe", methods=["POST"])
+@login_required
+def unsubscribe_push():
+    """Remove this device's push subscription (or all devices for the user)."""
+    payload = request.get_json(silent=True) or {}
+    endpoint = (payload.get("endpoint") or request.form.get("endpoint") or "").strip()
+    remove_all = bool(payload.get("all"))
+
+    if remove_all:
+        subs = (
+            db.session.execute(
+                db.select(PushSubscription).where(PushSubscription.user_id == current_user.id)
+            )
+            .scalars()
+            .all()
+        )
+        for sub in subs:
+            db.session.delete(sub)
+        db.session.commit()
+    elif endpoint:
+        sub = db.session.execute(
+            db.select(PushSubscription).where(PushSubscription.endpoint == endpoint)
+        ).scalar_one_or_none()
+        if sub is not None:
+            if sub.user_id != current_user.id and current_user.role != "admin":
+                abort(403)
+            db.session.delete(sub)
+            db.session.commit()
+
+    device_count = (
+        db.session.execute(
+            db.select(db.func.count(PushSubscription.id)).where(
+                PushSubscription.user_id == current_user.id
+            )
+        ).scalar_one()
+        or 0
+    )
+    return jsonify({"ok": True, "subscription_count": int(device_count)}), 200
+
+
+@borrow_bp.route("/notifications/test", methods=["POST"])
+@login_required
+def send_test_notification():
+    """Send a test in-app and Web Push alert to the current user's subscribed devices."""
+    device_count = (
+        db.session.execute(
+            db.select(db.func.count(PushSubscription.id)).where(
+                PushSubscription.user_id == current_user.id
+            )
+        ).scalar_one()
+        or 0
+    )
+    if device_count == 0:
+        flash("Enable phone notifications on this device first before testing.", "warning")
+        return redirect(url_for("borrow.notifications"))
+
+    db.session.add(
+        Notification(
+            user_id=current_user.id,
+            message="Test notification from SWAPSPACE. Alerts on this device are active.",
+            link_url=url_for("borrow.notifications"),
+        )
+    )
+    db.session.commit()
+    flash(f"Test alert sent to {device_count} linked device(s).", "success")
+    return redirect(url_for("borrow.notifications"))
 
 
 @borrow_bp.route("/notifications/<int:notif_id>/read", methods=["POST"])

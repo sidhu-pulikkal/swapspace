@@ -21,6 +21,55 @@
     </div>
   </div>
 
+  <div
+    class="panel push-panel"
+    id="push-settings-panel"
+    data-push-configured="{{ 'true' if push_configured else 'false' }}"
+    data-device-count="{{ push_device_count }}"
+  >
+    <div class="push-panel__row">
+      <div class="push-panel__copy">
+        <div class="push-panel__title-row">
+          {{ icon("bell") }}
+          <h2 class="push-panel__heading">Phone &amp; browser alerts</h2>
+          <span class="badge badge--neutral" id="push-status-badge">
+            {% if not push_configured %}Not configured{% elif push_device_count > 0 %}Enabled ({{ push_device_count }} device{{ '' if push_device_count == 1 else 's' }}){% else %}Not enabled{% endif %}
+          </span>
+        </div>
+        <p class="field-hint push-panel__hint" id="push-status-note">
+          Receive Android or browser notifications when borrow requests arrive, get approved, change status, have a return due or overdue, get reviewed, or receive a support reply.
+        </p>
+        <p class="push-panel__meta muted-text tabular" id="push-device-count">
+          Linked push devices on your account: <strong id="push-device-count-num">{{ push_device_count }}</strong>
+        </p>
+      </div>
+
+      <div class="push-panel__actions">
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          id="push-enable-btn"
+          {% if not push_configured %}disabled{% endif %}
+        >Enable notifications</button>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          id="push-disable-btn"
+          hidden
+        >Disable on this device</button>
+        <form
+          id="push-test-form"
+          method="post"
+          action="{{ url_for('borrow.send_test_notification') }}"
+          {% if push_device_count == 0 or not push_configured %}hidden{% endif %}
+        >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-secondary btn-sm" id="push-test-btn">Send test alert</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
   {% if notifications %}
     <ul class="notif-list">
       {% for notif in notifications %}

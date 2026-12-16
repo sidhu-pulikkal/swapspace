@@ -68,6 +68,16 @@ class Config:
     GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
     GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
 
+    # Optional Web Push (VAPID) credentials for browser and Android notifications.
+    VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+    VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+    VAPID_SUBJECT = (
+        os.environ.get("VAPID_SUBJECT", "").strip() or "mailto:swapspaceadmin@gmail.com"
+    )
+
+    # Secret bearer token required for scheduled daily reminder jobs (/internal/cron/...).
+    CRON_SECRET = os.environ.get("CRON_SECRET", "").strip()
+
     # Android Trusted Web Activity (TWA) & APK download link configuration.
     ANDROID_PACKAGE_NAME = (
         os.environ.get("ANDROID_PACKAGE_NAME", "").strip() or "app.swapspace.mangaluru"

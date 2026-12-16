@@ -2844,6 +2844,94 @@ body.apk-modal-open {
   }
 }
 
+/* Web Push subscription settings panel on Alerts */
+.push-panel {
+  margin-bottom: var(--space-5);
+}
+
+.push-panel__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .push-panel__row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.push-panel__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.push-panel__heading {
+  margin: 0;
+  font-size: var(--text-h3);
+  font-weight: var(--weight-bold);
+}
+
+.push-panel__hint {
+  margin: 0;
+  max-width: 66ch;
+}
+
+.push-panel__meta {
+  margin: var(--space-2) 0 0 0;
+  font-size: var(--text-small);
+}
+
+.push-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.push-panel__actions form {
+  margin: 0;
+}
+
+.push-panel__actions [hidden] {
+  display: none !important;
+}
+
+.radio-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  margin-bottom: var(--space-2);
+  min-height: var(--control-height);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background-color: var(--color-surface);
+  cursor: pointer;
+}
+
+.radio-option:last-of-type {
+  margin-bottom: 0;
+}
+
+.radio-option input[type="radio"] {
+  margin-top: 3px;
+  accent-color: var(--color-primary);
+}
+
+.form-fieldset {
+  border: 0;
+  padding: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
+
 /* Respect user preference for reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *,

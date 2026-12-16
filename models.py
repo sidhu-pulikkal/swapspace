@@ -44,6 +44,28 @@ def _upgrade_coord_precision(inspector, table_name, dialect_name):
             conn.execute(text(ddl))
 
 
+def _ensure_table_columns(inspector, table_name, dialect_name, col_specs):
+    """Idempotently add missing columns to an existing SQL table."""
+    if not inspector.has_table(table_name):
+        return
+    existing_cols = {col["name"] for col in inspector.get_columns(table_name)}
+    for col_name, col_type in col_specs:
+        if col_name in existing_cols:
+            continue
+        ddl = (
+            f"ALTER TABLE {table_name} ADD COLUMN IF NOT EXISTS {col_name} {col_type}"
+            if dialect_name == "postgresql"
+            else f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_type}"
+        )
+        try:
+            with db.engine.begin() as conn:
+                conn.execute(text(ddl))
+        except OperationalError:
+            refreshed = {col["name"] for col in sa_inspect(db.engine).get_columns(table_name)}
+            if col_name not in refreshed:
+                raise
+
+
 def ensure_schema_columns():
     """
     Create any missing tables and idempotently apply column additions/upgrades
@@ -52,27 +74,21 @@ def ensure_schema_columns():
     db.create_all()
     inspector = sa_inspect(db.engine)
     dialect_name = db.engine.dialect.name
-    if inspector.has_table("items"):
-        item_columns = {col["name"] for col in inspector.get_columns("items")}
-        extra_item_cols = (
+    _ensure_table_columns(
+        inspector,
+        "items",
+        dialect_name,
+        (
             ("security_deposit", "NUMERIC(10, 2)"),
             ("max_borrow_days", "INTEGER"),
-        )
-        for col_name, col_type in extra_item_cols:
-            if col_name in item_columns:
-                continue
-            ddl = (
-                f"ALTER TABLE items ADD COLUMN IF NOT EXISTS {col_name} {col_type}"
-                if dialect_name == "postgresql"
-                else f"ALTER TABLE items ADD COLUMN {col_name} {col_type}"
-            )
-            try:
-                with db.engine.begin() as conn:
-                    conn.execute(text(ddl))
-            except OperationalError:
-                refreshed = {col["name"] for col in sa_inspect(db.engine).get_columns("items")}
-                if col_name not in refreshed:
-                    raise
+        ),
+    )
+    _ensure_table_columns(
+        inspector,
+        "borrow_requests",
+        dialect_name,
+        (("last_reminder_date", "DATE"),),
+    )
     _upgrade_coord_precision(inspector, "users", dialect_name)
     _upgrade_coord_precision(inspector, "items", dialect_name)
 
@@ -162,6 +178,12 @@ class User(UserMixin, db.Model):
     support_messages = db.relationship(
         "SupportMessage",
         foreign_keys="SupportMessage.user_id",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        lazy="dynamic",
+    )
+    push_subscriptions = db.relationship(
+        "PushSubscription",
         back_populates="user",
         cascade="all, delete-orphan",
         lazy="dynamic",
@@ -295,6 +317,7 @@ class BorrowRequest(db.Model):
     decided_at = db.Column(db.DateTime(timezone=True), nullable=True)
     handed_over_at = db.Column(db.DateTime(timezone=True), nullable=True)
     returned_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    last_reminder_date = db.Column(db.Date, nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at = db.Column(
         db.DateTime(timezone=True),
@@ -501,3 +524,33 @@ class SupportMessage(db.Model):
 
     def __repr__(self):
         return f"<SupportMessage id={self.id} status={self.status}>"
+
+
+class PushSubscription(db.Model):
+    """Saved Web Push endpoint and encryption keys for a user's browser or Android app."""
+
+    __tablename__ = "push_subscriptions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    endpoint = db.Column(db.String(500), nullable=False, unique=True)
+    p256dh = db.Column(db.String(255), nullable=False)
+    auth = db.Column(db.String(255), nullable=False)
+    user_agent = db.Column(db.String(200), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        onupdate=utc_now,
+    )
+
+    user = db.relationship("User", back_populates="push_subscriptions")
+
+    def __repr__(self):
+        return f"<PushSubscription id={self.id} user_id={self.user_id}>"

@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state, error_summary, status_badge with context %}
+
+{% block title %}Broadcast alerts — Admin — SWAPSPACE{% endblock %}
+
+{% block content %}
+<section class="page-section admin-section" aria-labelledby="admin-broadcast-heading">
+  <div class="page-header page-header--split">
+    <div>
+      <h1 id="admin-broadcast-heading">Broadcast alerts</h1>
+      <p class="page-subtitle">Send an announcement to active members and Android/browser devices.</p>
+    </div>
+    <div class="sub-tabs" role="navigation" aria-label="Admin sections">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.dashboard') }}">Overview</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.users') }}">Users</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.items') }}">Items</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.reports') }}">Reports</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.support') }}">Support</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('admin.broadcast') }}" aria-current="page">Broadcast</a>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.audit_log') }}">Audit log</a>
+    </div>
+  </div>
+
+  <div class="admin-stats tabular">
+    <div class="stat-box">
+      <span class="stat-box__label">Active accounts</span>
+      <strong class="stat-box__value">{{ active_users_count }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-box__label">Users with push enabled</span>
+      <strong class="stat-box__value">{{ subscribed_users_count }}</strong>
+    </div>
+    <div class="stat-box">
+      <span class="stat-box__label">Subscribed devices</span>
+      <strong class="stat-box__value">{{ subscribed_devices_count }}</strong>
+    </div>
+  </div>
+
+  <div class="panel form-panel section-top-gap">
+    <h2 class="section__title">New announcement</h2>
+    {{ error_summary(errors) }}
+
+    {% if not push_configured %}
+      <p class="field-hint">
+        VAPID push keys are not configured on this environment. Announcements will still be delivered to each member's in-app Alerts list.
+      </p>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('admin.broadcast') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-field{% if errors.get('title') %} form-field--error{% endif %}">
+        <label class="form-label" for="broadcast-title">
+          Alert title <span class="form-required" aria-hidden="true">*</span>
+        </label>
+        <input
+          id="broadcast-title"
+          name="title"
+          type="text"
+          class="form-control"
+          maxlength="80"
+          value="{{ form_data.title }}"
+          placeholder="Example: Campus book swap this Saturday"
+          aria-describedby="broadcast-title-hint{% if errors.get('title') %} broadcast-title-error{% endif %}"
+          required
+        >
+        <p class="field-hint" id="broadcast-title-hint">Shown as the notification heading on Android and desktop (3 to 80 characters).</p>
+        {% if errors.get("title") %}
+          <p class="form-errors" id="broadcast-title-error" role="alert">{{ errors.get("title") }}</p>
+        {% endif %}
+      </div>
+
+      <div class="form-field{% if errors.get('message') %} form-field--error{% endif %}">
+        <label class="form-label" for="broadcast-message">
+          Message <span class="form-required" aria-hidden="true">*</span>
+        </label>
+        <textarea
+          id="broadcast-message"
+          name="message"
+          rows="4"
+          maxlength="300"
+          class="form-control"
+          placeholder="Keep the update concise and helpful for neighbours and students."
+          aria-describedby="broadcast-message-hint{% if errors.get('message') %} broadcast-message-error{% endif %}"
+          required
+        >{{ form_data.message }}</textarea>
+        <p class="field-hint" id="broadcast-message-hint">Up to 300 characters. Delivered to Alerts and push-enabled devices.</p>
+        {% if errors.get("message") %}
+          <p class="form-errors" id="broadcast-message-error" role="alert">{{ errors.get("message") }}</p>
+        {% endif %}
+      </div>
+
+      <div class="form-field{% if errors.get('link_url') %} form-field--error{% endif %}">
+        <label class="form-label" for="broadcast-link">Destination page (optional)</label>
+        <input
+          id="broadcast-link"
+          name="link_url"
+          type="text"
+          class="form-control"
+          maxlength="255"
+          value="{{ form_data.link_url }}"
+          placeholder="/items/browse"
+          aria-describedby="broadcast-link-hint{% if errors.get('link_url') %} broadcast-link-error{% endif %}"
+        >
+        <p class="field-hint" id="broadcast-link-hint">Internal SWAPSPACE path opened when a member taps the notification (defaults to Alerts).</p>
+        {% if errors.get("link_url") %}
+          <p class="form-errors" id="broadcast-link-error" role="alert">{{ errors.get("link_url") }}</p>
+        {% endif %}
+      </div>
+
+      <fieldset class="form-field form-fieldset{% if errors.get('audience') %} form-field--error{% endif %}">
+        <legend class="form-label">Audience</legend>
+        <label class="radio-option">
+          <input
+            type="radio"
+            name="audience"
+            value="all_active"
+            {% if form_data.audience != 'subscribed' %}checked{% endif %}
+          >
+          <span>All active members ({{ active_users_count }} accounts + phone push where enabled)</span>
+        </label>
+        <label class="radio-option">
+          <input
+            type="radio"
+            name="audience"
+            value="subscribed"
+            {% if form_data.audience == 'subscribed' %}checked{% endif %}
+          >
+          <span>Only members with phone notifications enabled ({{ subscribed_users_count }} users)</span>
+        </label>
+        {% if errors.get("audience") %}
+          <p class="form-errors" role="alert">{{ errors.get("audience") }}</p>
+        {% endif %}
+      </fieldset>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Send broadcast</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="section-top-gap">
+    <h2 class="section__title">Recent broadcasts</h2>
+    {% if recent_broadcasts %}
+      <div class="table-wrap">
+        <table class="responsive-table">
+          <thead>
+            <tr>
+              <th scope="col">Time (IST)</th>
+              <th scope="col">Admin</th>
+              <th scope="col">Recipients</th>
+              <th scope="col">Announcement</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for act in recent_broadcasts %}
+              <tr>
+                <td data-label="Time" class="tabular">{{ act.created_at|datetime_ist }}</td>
+                <td data-label="Admin">{{ act.admin.name }}</td>
+                <td data-label="Recipients" class="tabular">{{ act.target_id }}</td>
+                <td data-label="Announcement">{{ act.note or "—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {{ empty_state("No broadcasts sent yet", "Announcements sent here are recorded in the admin audit log.") }}
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

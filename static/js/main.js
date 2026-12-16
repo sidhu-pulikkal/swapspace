@@ -920,11 +920,286 @@ document.addEventListener("DOMContentLoaded", function () {
       openApkModal();
     }
   }
-});
 
-// Register the minimal offline-fallback service worker for Android PWA / TWA support.
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function () {
-    navigator.serviceWorker.register("/sw.js").catch(function () {});
-  });
-}
+  // 7. Web Push notification subscription UI + automatic token sync for logged-in users.
+  function urlBase64ToUint8Array(base64String) {
+    var padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    var rawData = window.atob(base64);
+    var outputArray = new Uint8Array(rawData.length);
+    for (var i = 0; i < rawData.length; i += 1) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  function getCsrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") || "" : "";
+  }
+
+  var vapidPublicKey = (document.body.getAttribute("data-vapid-public-key") || "").trim();
+  var subscribeUrl = (document.body.getAttribute("data-push-subscribe-url") || "").trim();
+  var unsubscribeUrl = (document.body.getAttribute("data-push-unsubscribe-url") || "").trim();
+
+  function postPushJson(url, payload) {
+    return fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCsrfToken(),
+        Accept: "application/json"
+      },
+      body: JSON.stringify(payload || {})
+    }).then(function (resp) {
+      return resp
+        .json()
+        .catch(function () {
+          return { ok: false, error: "Server request failed." };
+        })
+        .then(function (data) {
+          return { statusOk: resp.ok, data: data };
+        });
+    });
+  }
+
+  function sendSubscriptionToServer(sub) {
+    if (!subscribeUrl || !sub || typeof sub.toJSON !== "function") {
+      return Promise.resolve({ statusOk: false, data: { ok: false } });
+    }
+    return postPushJson(subscribeUrl, sub.toJSON());
+  }
+
+  var pushPanel = document.getElementById("push-settings-panel");
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").then(function (registration) {
+      var supportsPush =
+        "PushManager" in window &&
+        "Notification" in window &&
+        Boolean(registration && registration.pushManager);
+
+      // Silently refresh existing granted subscription token on load for the current user.
+      if (
+        supportsPush &&
+        vapidPublicKey &&
+        subscribeUrl &&
+        window.Notification &&
+        Notification.permission === "granted"
+      ) {
+        registration.pushManager.getSubscription().then(function (existingSub) {
+          if (existingSub) {
+            sendSubscriptionToServer(existingSub).catch(function () {});
+          }
+        }).catch(function () {});
+      }
+
+      if (!pushPanel) {
+        return;
+      }
+
+      var statusBadge = document.getElementById("push-status-badge");
+      var statusNote = document.getElementById("push-status-note");
+      var deviceCountNumEl = document.getElementById("push-device-count-num");
+      var enableBtn = document.getElementById("push-enable-btn");
+      var disableBtn = document.getElementById("push-disable-btn");
+      var testForm = document.getElementById("push-test-form");
+      var isConfigured = pushPanel.getAttribute("data-push-configured") === "true" && Boolean(vapidPublicKey);
+
+      function updateLinkedCount(count) {
+        var numeric = Number(count || 0);
+        pushPanel.setAttribute("data-device-count", String(numeric));
+        if (deviceCountNumEl) {
+          deviceCountNumEl.textContent = String(numeric);
+        }
+        if (testForm) {
+          testForm.hidden = numeric <= 0 || !isConfigured;
+        }
+      }
+
+      function setPushUiState(badgeText, badgeClass, noteText, showEnable, showDisable) {
+        if (statusBadge) {
+          statusBadge.textContent = badgeText;
+          statusBadge.className = "badge " + badgeClass;
+        }
+        if (statusNote && noteText) {
+          statusNote.textContent = noteText;
+        }
+        if (enableBtn) {
+          enableBtn.hidden = !showEnable;
+          enableBtn.disabled = !isConfigured;
+        }
+        if (disableBtn) {
+          disableBtn.hidden = !showDisable;
+        }
+      }
+
+      if (!isConfigured) {
+        setPushUiState(
+          "Server not configured",
+          "badge--neutral",
+          "Push notification keys are not configured on this server yet. In-app Alerts still work normally.",
+          true,
+          false
+        );
+        return;
+      }
+
+      if (!supportsPush) {
+        setPushUiState(
+          "Not supported here",
+          "badge--neutral",
+          "This browser does not support background Web Push alerts. Use Chrome or the SWAPSPACE Android APK to receive phone alerts.",
+          false,
+          false
+        );
+        return;
+      }
+
+      function refreshPushUi() {
+        var perm = Notification.permission;
+        if (perm === "denied") {
+          setPushUiState(
+            "Blocked",
+            "badge--warning",
+            "Notifications are blocked in your browser or Android App Info settings. Turn notifications back on there, then reload.",
+            false,
+            false
+          );
+          return;
+        }
+        registration.pushManager.getSubscription().then(function (sub) {
+          if (sub && perm === "granted") {
+            setPushUiState(
+              "Enabled on this device",
+              "badge--success",
+              "Alerts are enabled on this device. You will receive instant updates for borrow requests, due/overdue reminders, reviews, support replies, and announcements.",
+              false,
+              true
+            );
+            var serverCount = Number(pushPanel.getAttribute("data-device-count") || 0);
+            if (testForm) {
+              testForm.hidden = serverCount <= 0;
+            }
+          } else {
+            setPushUiState(
+              "Not enabled",
+              "badge--neutral",
+              "Turn on notifications to receive borrow request updates, due-date and overdue reminders, reviews, support replies, and announcements on this device.",
+              true,
+              false
+            );
+          }
+        }).catch(function () {});
+      }
+
+      refreshPushUi();
+
+      if (enableBtn) {
+        enableBtn.addEventListener("click", function () {
+          enableBtn.disabled = true;
+          enableBtn.textContent = "Enabling...";
+
+          Notification.requestPermission()
+            .then(function (permission) {
+              if (permission !== "granted") {
+                refreshPushUi();
+                return null;
+              }
+              return registration.pushManager
+                .getSubscription()
+                .then(function (existing) {
+                  if (existing) {
+                    return existing;
+                  }
+                  return registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+                  });
+                });
+            })
+            .then(function (sub) {
+              if (!sub) {
+                return null;
+              }
+              return sendSubscriptionToServer(sub);
+            })
+            .then(function (result) {
+              if (result && result.statusOk && result.data && result.data.ok) {
+                updateLinkedCount(result.data.subscription_count);
+                refreshPushUi();
+              } else if (result) {
+                setPushUiState(
+                  "Setup failed",
+                  "badge--warning",
+                  (result.data && result.data.error) || "Could not save this device subscription. Please try again.",
+                  true,
+                  false
+                );
+              }
+            })
+            .catch(function () {
+              setPushUiState(
+                "Unavailable",
+                "badge--warning",
+                "Could not register push notifications in this browser session. Make sure you are on HTTPS and try again.",
+                true,
+                false
+              );
+            })
+            .finally(function () {
+              enableBtn.disabled = !isConfigured;
+              enableBtn.textContent = "Enable notifications";
+            });
+        });
+      }
+
+      if (disableBtn) {
+        disableBtn.addEventListener("click", function () {
+          disableBtn.disabled = true;
+          disableBtn.textContent = "Disabling...";
+          var removedEndpoint = "";
+
+          registration.pushManager
+            .getSubscription()
+            .then(function (sub) {
+              if (!sub) {
+                return null;
+              }
+              removedEndpoint = sub.endpoint;
+              return sub.unsubscribe().then(function () {
+                return postPushJson(unsubscribeUrl, { endpoint: removedEndpoint });
+              });
+            })
+            .then(function (result) {
+              if (result && result.statusOk && result.data && result.data.ok) {
+                updateLinkedCount(result.data.subscription_count);
+              } else if (removedEndpoint) {
+                updateLinkedCount(0);
+              }
+              refreshPushUi();
+            })
+            .catch(function () {
+              refreshPushUi();
+            })
+            .finally(function () {
+              disableBtn.disabled = false;
+              disableBtn.textContent = "Disable on this device";
+            });
+        });
+      }
+    }).catch(function () {});
+  } else if (pushPanel) {
+    var noSwBadge = document.getElementById("push-status-badge");
+    var noSwNote = document.getElementById("push-status-note");
+    var noSwBtn = document.getElementById("push-enable-btn");
+    if (noSwBadge) {
+      noSwBadge.textContent = "Not supported";
+    }
+    if (noSwNote) {
+      noSwNote.textContent = "Background notifications require a supported browser or the SWAPSPACE Android APK.";
+    }
+    if (noSwBtn) {
+      noSwBtn.hidden = true;
+    }
+  }
+});

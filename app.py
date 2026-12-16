@@ -2,6 +2,7 @@
 Main Flask application factory and WSGI/Vercel entry point for SWAPSPACE.
 """
 
+import hmac
 import os
 import threading
 
@@ -14,6 +15,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from extensions import csrf, db, login_manager
+from push_service import is_push_configured, register_push_hooks, run_due_and_overdue_reminders
 from routes.admin import admin_bp
 from routes.auth import auth_bp
 from routes.borrow import borrow_bp
@@ -90,9 +92,10 @@ def create_app(config_class=Config):
     else:
         app.extensions["swapspace_google_oauth"] = None
 
-    # Register SQLAlchemy models with metadata without connecting until queried.
+    # Register SQLAlchemy models and Web Push commit hooks without connecting yet.
     with app.app_context():
         import models  # noqa: F401
+        register_push_hooks()
 
     # Register Jinja2 template filters for Indian currency, IST dates, and distances.
     app.jinja_env.filters["inr"] = format_inr
@@ -208,6 +211,24 @@ def create_app(config_class=Config):
         except Exception:
             return jsonify({"status": "degraded", "database": "unavailable"}), 503
 
+    @app.route("/internal/cron/borrow-reminders", methods=["GET", "POST"])
+    @csrf.exempt
+    def cron_borrow_reminders():
+        """
+        Daily scheduled job endpoint triggered by Vercel Schedules.
+        Requires Authorization: Bearer <CRON_SECRET> and sends due-today / overdue alerts.
+        """
+        cron_secret = (app.config.get("CRON_SECRET") or "").strip()
+        auth_header = (request.headers.get("Authorization") or "").strip()
+        if not cron_secret or not auth_header.startswith("Bearer "):
+            return jsonify({"ok": False, "error": "Unauthorized"}), 401
+        supplied_token = auth_header[7:].strip()
+        if not hmac.compare_digest(supplied_token, cron_secret):
+            return jsonify({"ok": False, "error": "Unauthorized"}), 401
+
+        summary = run_due_and_overdue_reminders()
+        return jsonify({"ok": True, **summary}), 200
+
     def _android_app_state():
         """Return (package_name, is_webview_app_request) without trusting client JS alone."""
         package_name = app.config.get("ANDROID_PACKAGE_NAME") or "app.swapspace.mangaluru"
@@ -241,6 +262,8 @@ def create_app(config_class=Config):
             "android_package_name": android_package_name,
             "is_android_app_request": is_android_app_request,
             "user_has_phone": user_has_phone(current_user),
+            "push_configured": is_push_configured(app.config),
+            "vapid_public_key": app.config.get("VAPID_PUBLIC_KEY") or "",
             "og_image_url": request.url_root.rstrip("/") + url_for("static", filename="icons/og-share.png"),
         }
 

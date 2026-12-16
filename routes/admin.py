@@ -12,7 +12,8 @@ from flask_login import current_user, login_required
 from sqlalchemy.orm import selectinload
 
 from extensions import db
-from models import AdminAction, BorrowRequest, Item, Notification, Report, SUPPORT_CATEGORIES, SupportMessage, User, utc_now
+from models import AdminAction, BorrowRequest, Item, Notification, PushSubscription, Report, SUPPORT_CATEGORIES, SupportMessage, User, utc_now
+from push_service import is_push_configured, sanitize_internal_link, send_admin_broadcast
 from routes.support import SUPPORT_CATEGORY_LABELS
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -361,6 +362,101 @@ def reply_support(ticket_id):
     db.session.commit()
     flash(f"Response sent to {ticket.user.name}. They can open it from Alerts.", "success")
     return redirect(url_for("admin.support", status=return_status))
+
+
+@admin_bp.route("/broadcast", methods=["GET", "POST"])
+@admin_required
+def broadcast():
+    """Send a manual announcement alert to active members and subscribed Android/web devices."""
+    active_users_count = (
+        db.session.execute(
+            db.select(db.func.count(User.id)).where(User.is_suspended.is_(False))
+        ).scalar_one()
+        or 0
+    )
+    subscribed_devices_count = (
+        db.session.execute(db.select(db.func.count(PushSubscription.id))).scalar_one() or 0
+    )
+    subscribed_users_count = (
+        db.session.execute(
+            db.select(db.func.count(db.func.distinct(PushSubscription.user_id)))
+            .join(User, User.id == PushSubscription.user_id)
+            .where(User.is_suspended.is_(False))
+        ).scalar_one()
+        or 0
+    )
+
+    form_data = {
+        "title": "",
+        "message": "",
+        "link_url": "/items/browse",
+        "audience": "all_active",
+    }
+    errors = {}
+
+    if request.method == "POST":
+        title = (request.form.get("title") or "").strip()
+        message = (request.form.get("message") or "").strip()
+        raw_link = (request.form.get("link_url") or "").strip()
+        audience = (request.form.get("audience") or "all_active").strip()
+
+        form_data = {
+            "title": title,
+            "message": message,
+            "link_url": raw_link,
+            "audience": audience,
+        }
+
+        if len(title) < 3 or len(title) > 80:
+            errors["title"] = "Title must be between 3 and 80 characters."
+        if len(message) < 3 or len(message) > 300:
+            errors["message"] = "Message must be between 3 and 300 characters."
+        if raw_link and (not raw_link.startswith("/") or raw_link.startswith("//") or len(raw_link) > 255):
+            errors["link_url"] = "Link must be an internal path starting with '/' (for example, /items/browse)."
+        if audience not in ("all_active", "subscribed"):
+            errors["audience"] = "Select a valid target group."
+
+        if not errors:
+            safe_link = sanitize_internal_link(raw_link or "/borrow/notifications")
+            result = send_admin_broadcast(
+                admin_user_id=current_user.id,
+                title=title,
+                message=message,
+                link_url=safe_link,
+                audience=audience,
+            )
+            flash(
+                f"Broadcast alert queued for {result['recipient_count']} member account(s).",
+                "success",
+            )
+            return redirect(url_for("admin.broadcast"))
+
+    recent_broadcasts = (
+        db.session.execute(
+            db.select(AdminAction)
+            .options(selectinload(AdminAction.admin))
+            .where(AdminAction.action_type == "broadcast_notification")
+            .order_by(AdminAction.created_at.desc(), AdminAction.id.desc())
+            .limit(10)
+        )
+        .scalars()
+        .all()
+    )
+
+    status_code = 400 if request.method == "POST" and errors else 200
+    return (
+        render_template(
+            "admin/broadcast.html",
+            form_data=form_data,
+            errors=errors,
+            active_users_count=int(active_users_count),
+            subscribed_devices_count=int(subscribed_devices_count),
+            subscribed_users_count=int(subscribed_users_count),
+            push_configured=is_push_configured(),
+            recent_broadcasts=recent_broadcasts,
+        ),
+        status_code,
+    )
 
 
 @admin_bp.route("/audit-log")

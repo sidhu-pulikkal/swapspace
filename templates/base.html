@@ -5,6 +5,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="theme-color" content="#0A0A0A">
   <meta name="mobile-web-app-capable" content="yes">
   <title>{% block title %}SWAPSPACE{% endblock %}</title>
@@ -32,7 +33,12 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
-<body data-user-has-phone="{{ 'true' if user_has_phone else 'false' }}">
+<body
+  data-user-has-phone="{{ 'true' if user_has_phone else 'false' }}"
+  data-vapid-public-key="{{ vapid_public_key if push_configured else '' }}"
+  data-push-subscribe-url="{{ url_for('borrow.subscribe_push') if current_user.is_authenticated else '' }}"
+  data-push-unsubscribe-url="{{ url_for('borrow.unsubscribe_push') if current_user.is_authenticated else '' }}"
+>
   <a class="skip-link" href="#main-content">Skip to content</a>
 
   <header class="site-header">
@@ -290,7 +296,7 @@
         >Not now</button>
       </div>
 
-      <p class="apk-modal__meta muted-text">Android 7.0+ · Signed APK v1.0.1</p>
+      <p class="apk-modal__meta muted-text">Android 7.0+ · Signed APK v1.0.2</p>
     </div>
   </div>
   {% endif %}
